@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Avatar, { AvatarStack } from '../components/Avatar'
 import { DueDate, StatusBadge } from '../components/Badges'
 import Icon from '../components/Icon'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import { api, errorMessage } from '../lib/api'
-import { meetingImport } from '../lib/meetingImport'
+import { meetingImport, type DraftListItem, type FathomConnection } from '../lib/meetingImport'
 import { usePermissions } from '../lib/permissions'
 import type { ActionItem, MeetingDetail, Member } from '../lib/types'
 import { useApi } from '../lib/useApi'
@@ -23,19 +23,33 @@ export default function Meetings() {
     </Link>
   ) : null
 
+  const drafts = useApi(() => meetingImport.drafts(), [], canAdd, { cache: 'meeting-drafts' })
+  const [showFathom, setShowFathom] = useState(false)
+
   const list = meetings.data ?? []
   // No id in the URL: show the newest meeting (desktop) or just the list (mobile).
   const selectedId = meetingId ?? list[0]?.id
+  const waiting = drafts.data ?? []
 
   return (
     <div className="page">
       <div className="page-header">
         <div>
           <h1>Meetings</h1>
-          <p className="muted">Paste a meeting transcript and AI turns what people commit to into tasks.</p>
+          <p className="muted">AI turns what people commit to in a meeting into tasks. Connect Fathom and meetings arrive by themselves.</p>
         </div>
-        {addButton && <div className="page-header-actions">{addButton}</div>}
+        {addButton && (
+          <div className="page-header-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => setShowFathom(true)} data-tour="fathom">
+              <Icon name="mic" size={16} /> Fathom
+            </button>
+            {addButton}
+          </div>
+        )}
       </div>
+
+      {waiting.length > 0 && <DraftList drafts={waiting} />}
+      {showFathom && <FathomModal onClose={() => setShowFathom(false)} />}
 
       {meetings.error && !meetings.data ? (
         <div className="card">
@@ -358,5 +372,198 @@ function ActionItemCard({ item, workspaceId, people }: { item: ActionItem; works
         ) : null}
       </div>
     </li>
+  )
+}
+
+/** Meetings Fathom sent in that a manager still has to check. */
+function DraftList({ drafts }: { drafts: DraftListItem[] }) {
+  return (
+    <section className="card draft-list" aria-labelledby="drafts-title">
+      <header className="draft-list-head">
+        <span className="meeting-icon">
+          <Icon name="sparkles" size={16} />
+        </span>
+        <div>
+          <h2 id="drafts-title">Waiting for your review</h2>
+          <p className="muted small">Fathom recorded these. Check the action items and save to create the tasks.</p>
+        </div>
+      </header>
+      <ul>
+        {drafts.map((d) => (
+          <li key={d.id}>
+            <Link to={`/meetings/new?draft=${d.id}`} className="draft-row">
+              <div className="draft-row-main">
+                <strong className="truncate">{d.title}</strong>
+                <span className="muted small">
+                  {formatDateTime(d.started_at)}
+                  {d.duration_min ? ` · ${d.duration_min} min` : ''}
+                </span>
+              </div>
+              {d.ai_status === 'pending' ? (
+                <span className="chip chip-sm">AI is reading…</span>
+              ) : d.ai_status === 'failed' ? (
+                <span className="chip chip-sm chip-warn">AI couldn't read it</span>
+              ) : (
+                <span className="chip chip-sm">
+                  <Icon name="sparkles" size={12} /> {d.item_count} item{d.item_count === 1 ? '' : 's'}
+                </span>
+              )}
+              <span className="btn btn-primary btn-sm">Review</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Connect / disconnect Fathom for one organization. */
+function FathomModal({ onClose }: { onClose: () => void }) {
+  const { projectWorkspaces } = usePermissions()
+  const { showToast } = useApp()
+  const connections = useApi(() => meetingImport.fathomConnections(), [])
+  const [workspaceId, setWorkspaceId] = useState(projectWorkspaces[0]?.id ?? '')
+  const [apiKey, setApiKey] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const notReady = connections.data === null
+  const current: FathomConnection | undefined = connections.data?.find((c) => c.workspace_id === workspaceId)
+  const wsName = (id: string) => projectWorkspaces.find((w) => w.id === id)?.name ?? 'this organization'
+
+  const connect = async (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setBusy(true)
+    try {
+      await meetingImport.connectFathom(workspaceId, apiKey.trim())
+      setApiKey('')
+      showToast('Fathom is connected')
+      connections.reload()
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const disconnect = async (c: FathomConnection) => {
+    if (!window.confirm(`Stop getting meetings from Fathom in ${wsName(c.workspace_id)}? Meetings already here stay.`)) return
+    setError(null)
+    setBusy(true)
+    try {
+      await meetingImport.disconnectFathom(c.id)
+      showToast('Fathom disconnected')
+      connections.reload()
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="modal-backdrop" onClick={() => !busy && onClose()} />
+      <form className="modal fathom-modal" role="dialog" aria-modal="true" aria-labelledby="fathom-title" onSubmit={connect}>
+        <header className="modal-header">
+          <div>
+            <h2 id="fathom-title">Meetings from Fathom</h2>
+            <p className="muted small">After each recorded call, the transcript comes here by itself and AI finds the action items. You check them before any task is created.</p>
+          </div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close" disabled={busy}>
+            <Icon name="x" />
+          </button>
+        </header>
+
+        <div className="modal-body">
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          {connections.error && <p className="form-error">{connections.error}</p>}
+          {notReady && <p className="form-info">This needs a database update first: run database/migrations/015_fathom.sql in the Supabase SQL Editor.</p>}
+
+          {projectWorkspaces.length > 1 && (
+            <label className="field">
+              <span>Organization</span>
+              <select id="fathom-workspace" className="input" value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} disabled={busy}>
+                {projectWorkspaces.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {!connections.data && !connections.error && !notReady ? (
+            <LoadingState label="Checking…" />
+          ) : current ? (
+            <div className="fathom-status">
+              <span className="fathom-dot" aria-hidden="true" />
+              <div>
+                <strong>Connected</strong>
+                <div className="muted small">
+                  Since {formatDateTime(current.created_at)}
+                  {current.last_event_at ? ` · last meeting received ${formatDateTime(current.last_event_at)}` : ' · no meeting received yet'}
+                </div>
+                {current.last_error && <div className="text-danger small">{current.last_error}</div>}
+              </div>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void disconnect(current)} disabled={busy}>
+                Disconnect
+              </button>
+            </div>
+          ) : (
+            !notReady && (
+              <>
+                <ol className="fathom-steps">
+                  <li>
+                    Open{' '}
+                    <a href="https://fathom.video/customize#api-access-header" target="_blank" rel="noreferrer">
+                      Fathom → Settings → API Access
+                    </a>{' '}
+                    and click <strong>Generate API key</strong>.
+                  </li>
+                  <li>Copy the key and paste it below.</li>
+                  <li>
+                    Click <strong>Connect</strong>. From now on, meetings <em>you</em> record with Fathom show up here.
+                  </li>
+                </ol>
+                <label className="field">
+                  <span>Fathom API key</span>
+                  <input
+                    id="fathom-key"
+                    className="input"
+                    type="password"
+                    autoComplete="off"
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                    placeholder="Paste your Fathom API key"
+                    disabled={busy}
+                  />
+                  <small className="muted">Used once to set up the connection. It is not saved.</small>
+                </label>
+              </>
+            )
+          )}
+          <p className="muted small">
+            Tip: ask people to say names when giving work (“Ali, ye tum Friday tak kar dena”). Fathom also tells us who spoke, so the AI picks the right person more often.
+          </p>
+        </div>
+
+        <footer className="modal-footer">
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
+            Close
+          </button>
+          {!current && !notReady && (
+            <button type="submit" className="btn btn-primary" disabled={busy || apiKey.trim().length < 10}>
+              {busy ? 'Connecting…' : 'Connect'}
+            </button>
+          )}
+        </footer>
+      </form>
+    </>
   )
 }

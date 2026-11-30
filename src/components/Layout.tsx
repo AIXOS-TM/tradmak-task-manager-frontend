@@ -245,6 +245,7 @@ const KIND_ICON: Record<NotificationKind, IconName> = {
   direct_message: 'message',
   channel_added: 'users',
   project_added: 'folder',
+  meeting_ready: 'mic',
 }
 
 /**

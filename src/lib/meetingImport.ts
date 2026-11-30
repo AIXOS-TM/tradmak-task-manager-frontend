@@ -10,6 +10,53 @@ import { ApiError, check, client, getTask } from './api'
 import { supabase } from './supabase'
 import type { Priority, Task } from './types'
 
+export const NEEDS_015 = 'This needs a database update: run database/migrations/015_fathom.sql in the Supabase SQL Editor.'
+
+/** A meeting Fathom sent in, waiting for a manager to review (migration 015). */
+export interface MeetingDraftRow {
+  id: string
+  workspace_id: string
+  source: string
+  external_url: string
+  title: string
+  started_at: string
+  duration_min: number
+  attendee_ids: string[]
+  transcript: string
+  summary: string
+  items: SuggestedItem[]
+  ai_status: 'pending' | 'done' | 'failed'
+  ai_error: string | null
+  created_at: string
+}
+
+export type DraftListItem = Pick<MeetingDraftRow, 'id' | 'workspace_id' | 'title' | 'started_at' | 'duration_min' | 'ai_status' | 'created_at'> & { item_count: number }
+
+export interface FathomConnection {
+  id: string
+  workspace_id: string
+  created_at: string
+  last_event_at: string | null
+  last_error: string | null
+}
+
+const isMissing = (err: { code?: string; message?: string } | null) =>
+  !!err && (err.code === 'PGRST202' || err.code === '42883' || err.code === '42P01' || err.code === 'PGRST205' || /could not find the (function|table)|does not exist/i.test(err.message ?? ''))
+
+async function serverPost<T>(path: string, body: unknown): Promise<T> {
+  const token = (await supabase?.auth.getSession())?.data.session?.access_token
+  if (!token) throw new ApiError(401, 'Your session has expired. Sign in again.')
+  let res: Response
+  try {
+    res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(body) })
+  } catch {
+    throw new ApiError(0, 'Could not reach the server. Check your internet connection.')
+  }
+  const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null
+  if (!res.ok || !data) throw new ApiError(res.status, data?.error ?? (res.status === 404 ? 'This feature is not deployed yet.' : `The request failed (${res.status}).`))
+  return data
+}
+
 export const NEEDS_014 = 'This needs a database update: run database/migrations/014_meeting_import.sql in the Supabase SQL Editor.'
 
 export interface SuggestedItem {
@@ -110,6 +157,51 @@ export const meetingImport = {
   async deleteMeeting(id: string): Promise<void> {
     const rows = check<{ id: string }[]>(await client().from('meetings').delete().eq('id', id).select('id'), 'delete meetings')
     if (rows.length === 0) throw new ApiError(403, 'Only admins and managers can delete meetings.')
+  },
+
+  // ---------- Fathom (migration 015) ----------
+
+  /** Drafts waiting for review in the organizations I manage. Empty until migration 015 is run. */
+  async drafts(): Promise<DraftListItem[]> {
+    const res = await client().from('meeting_drafts').select('id, workspace_id, title, started_at, duration_min, ai_status, created_at, items').order('created_at', { ascending: false })
+    if (isMissing(res.error)) return []
+    const rows = check<(Omit<DraftListItem, 'item_count'> & { items: unknown })[]>(res, 'load meetings from Fathom')
+    return rows.map(({ items, ...r }) => ({ ...r, item_count: Array.isArray(items) ? items.length : 0 }))
+  },
+
+  async draft(id: string): Promise<MeetingDraftRow | null> {
+    const res = await client().from('meeting_drafts').select('*').eq('id', id).maybeSingle()
+    if (isMissing(res.error)) throw new ApiError(500, NEEDS_015)
+    const row = check<MeetingDraftRow | null>(res, 'load this meeting')
+    return row ? { ...row, items: Array.isArray(row.items) ? row.items : [] } : null
+  },
+
+  async discardDraft(id: string): Promise<void> {
+    check(await client().from('meeting_drafts').delete().eq('id', id).select('id'), 'remove this meeting')
+  },
+
+  /** Saves a reviewed draft like any meeting (tasks for owned items) and removes the draft. */
+  async publishDraft(draftId: string, meeting: Omit<MeetingDraft, 'workspace_id'>, items: DraftItem[]): Promise<string> {
+    const res = await client().rpc('publish_meeting_draft', { p_draft_id: draftId, p_meeting: meeting, p_items: items })
+    if (isMissing(res.error)) throw new ApiError(500, NEEDS_015)
+    return check<string>(res, 'save this meeting')
+  },
+
+  async fathomConnections(): Promise<FathomConnection[] | null> {
+    const res = await client().rpc('my_fathom_connections')
+    if (isMissing(res.error)) return null // migration 015 not run yet
+    return check<FathomConnection[]>(res, 'load your Fathom connection')
+  },
+
+  /** The API key is only passed through to Fathom to create the webhook; it is not stored. */
+  async connectFathom(workspaceId: string, apiKey: string): Promise<{ connection_id: string; destination_url: string }> {
+    return serverPost('/api/fathom-connect', { workspace_id: workspaceId, api_key: apiKey })
+  },
+
+  async disconnectFathom(id: string): Promise<void> {
+    const res = await client().rpc('fathom_disconnect', { p_id: id })
+    if (isMissing(res.error)) throw new ApiError(500, NEEDS_015)
+    check(res, 'disconnect Fathom')
   },
 
   async transcript(id: string): Promise<string> {

@@ -94,7 +94,7 @@ const ALL_STEPS: TourStep[] = [
     target: 'add-meeting',
     route: '/meetings',
     title: 'Meetings become tasks',
-    body: 'Click "Add meeting", paste the transcript (or upload the file from Meetily), and AI lists the action items. You check them, fix anything, and save: tasks go straight to the right people.',
+    body: 'Connect Fathom once (the Fathom button) and every recorded call arrives here by itself, or click "Add meeting" and paste a transcript. AI lists the action items; you check them and save, and tasks go straight to the right people.',
     roles: ['manager', 'admin'],
   },
   {

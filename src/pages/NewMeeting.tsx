@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
+import { ErrorState, LoadingState } from '../components/States'
 import { api, errorMessage } from '../lib/api'
-import { AiNotConfigured, meetingImport, readTranscriptFile, type DraftItem, type SuggestedItem } from '../lib/meetingImport'
+import { AiNotConfigured, meetingImport, readTranscriptFile, type DraftItem, type MeetingDraftRow, type SuggestedItem } from '../lib/meetingImport'
 import { usePermissions } from '../lib/permissions'
 import type { Priority } from '../lib/types'
 import { useApi } from '../lib/useApi'
@@ -21,11 +22,13 @@ interface Row extends DraftItem {
 
 let nextKey = 1
 
-function nowLocal(): string {
-  const d = new Date()
-  d.setSeconds(0, 0)
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+/** A date as the value of an <input type="datetime-local"> (local time, minutes). */
+function toLocalInput(d: Date): string {
+  const copy = new Date(d)
+  copy.setSeconds(0, 0)
+  return new Date(copy.getTime() - copy.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
+const nowLocal = () => toLocalInput(new Date())
 
 function blankRow(projectId: string | null): Row {
   return {
@@ -57,30 +60,106 @@ function fromSuggestion(s: SuggestedItem, projectId: string | null): Row {
  */
 export default function NewMeeting() {
   const { projectWorkspaces } = usePermissions()
+  const draftId = useSearchParams()[0].get('draft')
   if (projectWorkspaces.length === 0) return <NoAccess what="adding meetings" />
+  if (draftId) return <DraftLoader key={draftId} id={draftId} />
   return <NewMeetingForm />
 }
 
-function NewMeetingForm() {
+/** /meetings/new?draft=<id> — a meeting Fathom sent in. Waits while the AI is still reading it. */
+function DraftLoader({ id }: { id: string }) {
+  const draft = useApi(() => meetingImport.draft(id), [id])
+  const reload = draft.reload
+  const pending = draft.data?.ai_status === 'pending'
+  useEffect(() => {
+    if (!pending) return
+    const timer = setInterval(reload, 4000)
+    return () => clearInterval(timer)
+  }, [pending, reload])
+
+  const back = (
+    <Link to="/meetings" className="back-link">
+      <Icon name="chevronLeft" size={16} /> Meetings
+    </Link>
+  )
+  if (draft.error && draft.data === undefined) {
+    return (
+      <div className="page new-meeting">
+        {back}
+        <div className="card">
+          <ErrorState message={draft.error} onRetry={reload} />
+        </div>
+      </div>
+    )
+  }
+  if (draft.data === undefined) {
+    return (
+      <div className="page new-meeting">
+        {back}
+        <div className="card">
+          <LoadingState label="Loading the meeting…" />
+        </div>
+      </div>
+    )
+  }
+  if (draft.data === null) {
+    return (
+      <div className="page new-meeting">
+        {back}
+        <div className="card nm-card">
+          <h2>Already handled</h2>
+          <p className="muted">This meeting was already saved or removed. You'll find saved meetings in the list.</p>
+          <Link to="/meetings" className="btn btn-primary">
+            Go to meetings
+          </Link>
+        </div>
+      </div>
+    )
+  }
+  if (pending) {
+    return (
+      <div className="page new-meeting">
+        {back}
+        <div className="card nm-card nm-pending">
+          <LoadingState label={`AI is reading “${draft.data.title}”…`} />
+          <p className="muted small">Fathom sent this meeting a moment ago. The action items will show here by themselves, usually within a minute.</p>
+        </div>
+      </div>
+    )
+  }
+  return <NewMeetingForm draft={draft.data} />
+}
+
+function NewMeetingForm({ draft }: { draft?: MeetingDraftRow }) {
   const navigate = useNavigate()
   const currentUser = useCurrentUser()
   const { showToast, invalidate } = useApp()
   const { projectWorkspaces } = usePermissions()
 
-  const [step, setStep] = useState<'details' | 'review'>('details')
-  const [workspaceId, setWorkspaceId] = useState(projectWorkspaces[0].id)
-  const [title, setTitle] = useState('')
-  const [startedAt, setStartedAt] = useState(nowLocal)
-  const [duration, setDuration] = useState('')
+  // A Fathom draft opens straight on the review step with the AI's suggestions filled in.
+  const fromDraft = !!draft && (draft.ai_status === 'done' || draft.items.length > 0)
+  const [step, setStep] = useState<'details' | 'review'>(fromDraft ? 'review' : 'details')
+  const [workspaceId, setWorkspaceId] = useState(draft?.workspace_id ?? projectWorkspaces[0].id)
+  const [title, setTitle] = useState(draft?.title ?? '')
+  const [startedAt, setStartedAt] = useState(() => (draft ? toLocalInput(new Date(draft.started_at)) : nowLocal()))
+  const [duration, setDuration] = useState(draft?.duration_min ? String(draft.duration_min) : '')
   const [projectId, setProjectId] = useState('')
-  const [attendees, setAttendees] = useState<Set<string>>(() => new Set([currentUser.id]))
-  const [transcript, setTranscript] = useState('')
-  const [summary, setSummary] = useState('')
-  const [rows, setRows] = useState<Row[]>([])
-  const [aiUsed, setAiUsed] = useState(false)
-  const [busy, setBusy] = useState<'reading' | 'extracting' | 'saving' | null>(null)
+  const [attendees, setAttendees] = useState<Set<string>>(() => new Set(draft ? [...draft.attendee_ids, ...draft.items.flatMap((i) => [i.assignee_id, i.speaker_id]).filter((x): x is string => !!x)] : [currentUser.id]))
+  const [transcript, setTranscript] = useState(draft?.transcript ?? '')
+  const [summary, setSummary] = useState(draft?.summary ?? '')
+  const [rows, setRows] = useState<Row[]>(() => (draft ? draft.items.map((s) => fromSuggestion(s, null)) : []))
+  const [aiUsed, setAiUsed] = useState(fromDraft)
+  const [busy, setBusy] = useState<'reading' | 'extracting' | 'saving' | 'discarding' | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(() =>
+    !draft
+      ? null
+      : draft.ai_status === 'failed'
+        ? `The AI couldn't read this meeting${draft.ai_error ? `: ${draft.ai_error}` : '.'} Try "Find action items with AI" again, or add the items yourself.`
+        : draft.items.length === 0
+          ? "The AI didn't find any action items in this meeting. You can add them yourself below."
+          : null,
+  )
   const saved = useRef(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -92,8 +171,8 @@ function NewMeetingForm() {
     [projects.data, workspaceId],
   )
 
-  // Don't lose a pasted transcript by closing the tab.
-  const dirty = transcript.trim() !== '' || rows.length > 0
+  // Don't lose a pasted transcript by closing the tab. (A Fathom draft stays saved until it's reviewed.)
+  const dirty = !draft && (transcript.trim() !== '' || rows.length > 0)
   useEffect(() => {
     if (!dirty) return
     const warn = (e: BeforeUnloadEvent) => {
@@ -226,18 +305,16 @@ function NewMeetingForm() {
     }
     setBusy('saving')
     try {
-      const id = await meetingImport.saveMeeting(
-        {
-          workspace_id: workspaceId,
-          title: title.trim(),
-          started_at: new Date(startedAt).toISOString(),
-          duration_min: duration.trim() ? Math.round(Number(duration)) : 0,
-          project_id: projectId || null,
-          attendee_ids: [...attendees],
-          summary: summary.trim(),
-          transcript: transcript.trim(),
-        },
-        rows.map((r) => ({
+      const fields = {
+        title: title.trim(),
+        started_at: new Date(startedAt).toISOString(),
+        duration_min: duration.trim() ? Math.round(Number(duration)) : 0,
+        project_id: projectId || null,
+        attendee_ids: [...attendees],
+        summary: summary.trim(),
+        transcript: transcript.trim(),
+      }
+      const items = rows.map((r) => ({
           title: r.title.trim(),
           description: r.description.trim(),
           assignee_id: r.assignee_id,
@@ -249,8 +326,8 @@ function NewMeetingForm() {
           project_id: r.project_id,
           priority: r.priority,
           due_date: r.due_date || null,
-        })),
-      )
+        }))
+      const id = draft ? await meetingImport.publishDraft(draft.id, fields, items) : await meetingImport.saveMeeting({ workspace_id: workspaceId, ...fields }, items)
       saved.current = true
       invalidate()
       showToast(
@@ -259,6 +336,20 @@ function NewMeetingForm() {
           : `Meeting saved · ${toAssign} task${toAssign === 1 ? '' : 's'} created${toReview ? ` · ${toReview} to review` : ''}`,
       )
       navigate(`/meetings/${id}`)
+    } catch (err) {
+      setError(errorMessage(err))
+      setBusy(null)
+    }
+  }
+
+  const discard = async () => {
+    if (!draft || !window.confirm(`Remove "${draft.title}" without saving it? No tasks will be created. The recording stays in Fathom.`)) return
+    setBusy('discarding')
+    try {
+      await meetingImport.discardDraft(draft.id)
+      invalidate()
+      showToast('Meeting removed')
+      navigate('/meetings')
     } catch (err) {
       setError(errorMessage(err))
       setBusy(null)
@@ -274,9 +365,25 @@ function NewMeetingForm() {
       </Link>
       <div className="page-header">
         <div>
-          <h1>Add a meeting</h1>
-          <p className="muted">Paste the transcript from Meetily (or any recorder). AI finds who agreed to do what, you check it, and the tasks are created.</p>
+          <h1>{draft ? 'Review a meeting from Fathom' : 'Add a meeting'}</h1>
+          <p className="muted">
+            {draft
+              ? 'Fathom recorded this meeting and AI found the action items. Check who does what, fix anything, then save: tasks go to the people you picked.'
+              : 'Paste the transcript from Fathom, Meetily or any recorder. AI finds who agreed to do what, you check it, and the tasks are created.'}
+          </p>
         </div>
+        {draft && (
+          <div className="page-header-actions">
+            {draft.external_url && (
+              <a className="btn btn-ghost" href={draft.external_url} target="_blank" rel="noreferrer">
+                <Icon name="play" size={15} /> Watch in Fathom
+              </a>
+            )}
+            <button type="button" className="btn btn-ghost" onClick={() => void discard()} disabled={busy !== null}>
+              <Icon name="trash" size={15} /> {busy === 'discarding' ? 'Removing…' : 'Discard'}
+            </button>
+          </div>
+        )}
       </div>
 
       <ol className="nm-steps" aria-label="Steps">
@@ -300,7 +407,7 @@ function NewMeetingForm() {
           {projectWorkspaces.length > 1 && (
             <label className="field">
               <span>Organization</span>
-              <select id="nm-workspace" className="input" value={workspaceId} onChange={(e) => changeWorkspace(e.target.value)}>
+              <select id="nm-workspace" className="input" value={workspaceId} onChange={(e) => changeWorkspace(e.target.value)} disabled={!!draft}>
                 {projectWorkspaces.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name}
@@ -512,7 +619,7 @@ function ItemEditor({ row, index, people, projects, onChange, onRemove }: Editor
         <label className="field">
           <span>Assign to</span>
           <select id={`${id}-assignee`} className="input" value={row.assignee_id ?? ''} onChange={(e) => onChange({ assignee_id: e.target.value || null })}>
-            <option value="">Nobody yet (review later)</option>
+            <option value="">{row.assignee_id && people.length === 0 ? 'Loading team…' : 'Nobody yet (review later)'}</option>
             {people.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
