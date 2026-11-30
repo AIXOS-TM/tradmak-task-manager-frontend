@@ -19,6 +19,7 @@ export type NotificationKind =
   | 'direct_message'
   | 'channel_added'
   | 'project_added'
+  | 'meeting_ready'
 
 export interface AppNotification {
   id: string
