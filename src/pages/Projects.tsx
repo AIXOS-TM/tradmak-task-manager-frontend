@@ -1,31 +1,63 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AvatarStack } from '../components/Avatar'
+import Avatar, { AvatarStack } from '../components/Avatar'
 import { ProjectStatusBadge } from '../components/Badges'
 import Icon from '../components/Icon'
+import StarButton from '../components/StarButton'
+import { UseTemplateModal } from '../components/Templates'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import { api, errorMessage } from '../lib/api'
 import { planning } from '../lib/planning'
 import { usePermissions } from '../lib/permissions'
-import type { ProjectStatus } from '../lib/types'
+import type { Project, ProjectStatus } from '../lib/types'
+import { useStars } from '../lib/useStars'
 import { useApi } from '../lib/useApi'
 import { useApp } from '../store/useApp'
 import { formatDue } from '../utils/format'
 import { PROJECT_STATUS_LABELS } from '../utils/labels'
 import '../styles/projects.css'
+import '../styles/work-items.css'
 
-type Filter = 'all' | ProjectStatus
-const FILTERS: Filter[] = ['all', 'on_track', 'at_risk', 'on_hold', 'completed']
+type Filter = 'all' | 'starred' | ProjectStatus
+const FILTERS: Filter[] = ['all', 'starred', 'on_track', 'at_risk', 'on_hold', 'completed']
+type Layout = 'cards' | 'table'
+type Grouping = 'none' | 'client' | 'status'
+const LAYOUT_KEY = 'tt-projects-layout'
+
+function readLayout(): Layout {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === 'table' ? 'table' : 'cards'
+  } catch {
+    return 'cards'
+  }
+}
 
 export default function Projects() {
   const projects = useApi(() => api.projects(), [], true, { cache: 'projects', persist: true })
   const [filter, setFilter] = useState<Filter>('all')
   const [showNew, setShowNew] = useState(false)
+  const [showTemplates, setShowTemplates] = useState(false)
+  const [layout, setLayoutState] = useState<Layout>(readLayout)
+  const [q, setQ] = useState('')
+  const [grouping, setGrouping] = useState<Grouping>('none')
+  const stars = useStars()
   const { projectWorkspaces } = usePermissions()
   const canCreate = projectWorkspaces.length > 0
+  const setLayout = (l: Layout) => {
+    setLayoutState(l)
+    try {
+      localStorage.setItem(LAYOUT_KEY, l)
+    } catch {
+      // not remembered
+    }
+  }
 
   const all = projects.data ?? []
-  const visible = filter === 'all' ? all : all.filter((p) => p.status === filter)
+  const starredIds = stars.data ?? []
+  const s = q.trim().toLowerCase()
+  const visible = all
+    .filter((p) => (filter === 'all' ? true : filter === 'starred' ? starredIds.includes(p.id) : p.status === filter))
+    .filter((p) => !s || p.name.toLowerCase().includes(s) || (p.client?.name.toLowerCase().includes(s) ?? false) || (p.owner?.name.toLowerCase().includes(s) ?? false))
   const totalTasks = all.reduce((n, p) => n + p.task_count, 0)
 
   return (
@@ -39,15 +71,42 @@ export default function Projects() {
           <div className="segmented" role="tablist" aria-label="Filter projects">
             {FILTERS.map((f) => (
               <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'active' : ''} onClick={() => setFilter(f)}>
-                {f === 'all' ? 'All' : PROJECT_STATUS_LABELS[f]}
+                {f === 'all' ? 'All' : f === 'starred' ? '★ Starred' : PROJECT_STATUS_LABELS[f]}
               </button>
             ))}
           </div>
+          {canCreate && (
+            <button type="button" className="btn btn-secondary" onClick={() => setShowTemplates(true)}>
+              <Icon name="layers" size={16} /> From a template
+            </button>
+          )}
           {canCreate && (
             <button type="button" className="btn btn-primary" onClick={() => setShowNew(true)} data-tour="new-project">
               <Icon name="plus" size={16} /> New project
             </button>
           )}
+        </div>
+      </div>
+
+      <div className="projects-toolbar">
+        <label className="table-search">
+          <Icon name="search" size={15} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search projects, clients, owners…" aria-label="Search projects" />
+        </label>
+        {layout === 'table' && (
+          <select className="input input-sm" value={grouping} onChange={(e) => setGrouping(e.target.value as Grouping)} aria-label="Group projects">
+            <option value="none">No grouping</option>
+            <option value="client">Group by client</option>
+            <option value="status">Group by status</option>
+          </select>
+        )}
+        <div className="segmented" role="tablist" aria-label="Layout">
+          <button type="button" role="tab" aria-selected={layout === 'cards'} className={layout === 'cards' ? 'active' : ''} onClick={() => setLayout('cards')}>
+            <Icon name="board" size={15} /> Cards
+          </button>
+          <button type="button" role="tab" aria-selected={layout === 'table'} className={layout === 'table' ? 'active' : ''} onClick={() => setLayout('table')}>
+            <Icon name="table" size={15} /> Table
+          </button>
         </div>
       </div>
 
@@ -75,9 +134,11 @@ export default function Projects() {
               }
             />
           ) : (
-            <EmptyState icon="folder" title="No projects with this status" />
+            <EmptyState icon="folder" title={filter === 'starred' ? 'No starred projects yet' : s ? `No projects match “${q}”` : 'No projects with this status'} text={filter === 'starred' ? 'Click the ☆ on a project to keep it at the top of the sidebar.' : undefined} />
           )}
         </div>
+      ) : layout === 'table' ? (
+        <ProjectTable projects={visible} starredIds={starredIds} grouping={grouping} />
       ) : (
         <div className="project-grid">
           {visible.map((p) => {
@@ -89,7 +150,10 @@ export default function Projects() {
                   <span className="project-icon" style={{ background: `${p.color}1a`, color: p.color }}>
                     <Icon name="folder" size={20} />
                   </span>
-                  <ProjectStatusBadge status={p.status} />
+                  <span className="project-card-badges">
+                    <ProjectStatusBadge status={p.status} />
+                    <StarButton projectId={p.id} name={p.name} starredIds={starredIds} size={16} />
+                  </span>
                 </div>
                 <h2>{p.name}</h2>
                 {p.client && (
@@ -127,13 +191,176 @@ export default function Projects() {
       )}
 
       {showNew && <NewProjectModal onClose={() => setShowNew(false)} />}
+      {showTemplates && <UseTemplateModal onClose={() => setShowTemplates(false)} />}
+    </div>
+  )
+}
+
+type PCol = 'client' | 'owner' | 'status' | 'progress' | 'open' | 'start' | 'due' | 'team'
+type PSort = 'name' | PCol
+const PCOL_LABELS: Record<PCol, string> = { client: 'Client', owner: 'Owner', status: 'Health', progress: 'Progress', open: 'Open tasks', start: 'Start', due: 'Due', team: 'Team' }
+const PCOLS_KEY = 'tt-projects-cols'
+const STATUS_RANK: Record<ProjectStatus, number> = { at_risk: 0, on_hold: 1, on_track: 2, completed: 3 }
+
+function ProjectTable({ projects, starredIds, grouping }: { projects: Project[]; starredIds: string[]; grouping: Grouping }) {
+  const navigate = useNavigate()
+  const [chosen, setChosen] = useState<PCol[]>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(PCOLS_KEY) ?? 'null') as unknown
+      return Array.isArray(v) ? (v.filter((c) => c in PCOL_LABELS) as PCol[]) : ['client', 'owner', 'status', 'progress', 'open', 'due', 'team']
+    } catch {
+      return ['client', 'owner', 'status', 'progress', 'open', 'due', 'team']
+    }
+  })
+  const [showCols, setShowCols] = useState(false)
+  const [sort, setSort] = useState<{ key: PSort; dir: 1 | -1 }>({ key: 'name', dir: 1 })
+  const cols = (Object.keys(PCOL_LABELS) as PCol[]).filter((c) => chosen.includes(c))
+
+  const sorted = useMemo(() => {
+    const val = (p: Project): string | number => {
+      switch (sort.key) {
+        case 'name':
+          return p.name.toLowerCase()
+        case 'client':
+          return p.client?.name.toLowerCase() ?? '~'
+        case 'owner':
+          return p.owner?.name.toLowerCase() ?? '~'
+        case 'status':
+          return STATUS_RANK[p.status]
+        case 'progress':
+          return p.task_count ? p.done_count / p.task_count : -1
+        case 'open':
+          return p.open_count
+        case 'start':
+          return p.start_date ?? '9999'
+        case 'due':
+          return p.due_date ?? '9999'
+        case 'team':
+          return p.members.length
+      }
+    }
+    const starFirst = (p: Project) => (starredIds.includes(p.id) ? 0 : 1)
+    return [...projects].sort((a, b) => {
+      const x = val(a)
+      const y = val(b)
+      return (x < y ? -1 : x > y ? 1 : 0) * sort.dir || starFirst(a) - starFirst(b)
+    })
+  }, [projects, sort, starredIds])
+
+  const groups = useMemo(() => {
+    if (grouping === 'none') return [{ key: 'all', label: '', rows: sorted }]
+    const map = new Map<string, { key: string; label: string; rank: string | number; rows: Project[] }>()
+    for (const p of sorted) {
+      const [key, label, rank] = grouping === 'client' ? [p.client?.id ?? '-', p.client?.name ?? 'No client (internal)', p.client?.name ?? '~'] : [p.status, PROJECT_STATUS_LABELS[p.status], STATUS_RANK[p.status]]
+      if (!map.has(key)) map.set(key, { key, label, rank, rows: [] })
+      map.get(key)!.rows.push(p)
+    }
+    return [...map.values()].sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0))
+  }, [sorted, grouping])
+
+  const toggleCol = (c: PCol) => {
+    const next = chosen.includes(c) ? chosen.filter((x) => x !== c) : [...chosen, c]
+    setChosen(next)
+    try {
+      localStorage.setItem(PCOLS_KEY, JSON.stringify(next))
+    } catch {
+      // not remembered
+    }
+  }
+  const head = (key: PSort, label: string) => (
+    <th key={key} className={`col-${key}`} aria-sort={sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" className="th-sort" onClick={() => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : 1 }))}>
+        {label}
+        {sort.key === key && <Icon name={sort.dir === 1 ? 'chevronDown' : 'chevronUp'} size={12} />}
+      </button>
+    </th>
+  )
+  const date = (d: string | null) => (d ? new Date(`${d}T00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—')
+
+  return (
+    <div className="wt-wrap">
+      <div className="table-summary muted small">
+        {projects.length} project{projects.length === 1 ? '' : 's'}
+        <div className="table-cols">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowCols((v) => !v)} aria-expanded={showCols}>
+            <Icon name="table" size={15} /> Columns
+          </button>
+          {showCols && (
+            <div className="dropdown table-cols-menu">
+              {(Object.keys(PCOL_LABELS) as PCol[]).map((c) => (
+                <label key={c} className="dropdown-item check-item">
+                  <input type="checkbox" checked={chosen.includes(c)} onChange={() => toggleCol(c)} /> {PCOL_LABELS[c]}
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="card wt-card">
+        <table className="wt-table project-table">
+          <thead>
+            <tr>
+              <th className="col-check" aria-label="Star" />
+              {head('name', 'Project')}
+              {cols.map((c) => head(c, PCOL_LABELS[c]))}
+            </tr>
+          </thead>
+          {groups.map((g) => (
+            <tbody key={g.key}>
+              {grouping !== 'none' && (
+                <tr className="group-row">
+                  <td colSpan={cols.length + 2}>
+                    {g.label} <span className="muted">· {g.rows.length}</span>
+                  </td>
+                </tr>
+              )}
+              {g.rows.map((p) => {
+                const pct = p.task_count ? Math.round((p.done_count / p.task_count) * 100) : 0
+                return (
+                  <tr key={p.id} className="wt-row" onClick={() => navigate(`/projects/${p.id}`)}>
+                    <td className="col-check" onClick={(e) => e.stopPropagation()}>
+                      <StarButton projectId={p.id} name={p.name} starredIds={starredIds} size={15} />
+                    </td>
+                    <td className="col-title">
+                      <Link to={`/projects/${p.id}`} className="link-cell cell-project" onClick={(e) => e.stopPropagation()}>
+                        <span className="dot" style={{ background: p.color }} />
+                        <span className="truncate">{p.name}</span>
+                        {p.is_private && <Icon name="lock" size={12} />}
+                      </Link>
+                    </td>
+                    {cols.map((c) => (
+                      <td key={c} className={`col-${c}`}>
+                        {c === 'client' && (p.client ? <span className="cell-project"><span className="dot" style={{ background: p.client.color }} /><span className="truncate">{p.client.name}</span></span> : <span className="muted">Internal</span>)}
+                        {c === 'owner' && (p.owner ? <span className="with-avatar"><Avatar user={p.owner} size={20} /><span className="truncate">{p.owner.name}</span></span> : <span className="muted">—</span>)}
+                        {c === 'status' && <ProjectStatusBadge status={p.status} />}
+                        {c === 'progress' && (
+                          <span className="cell-progress">
+                            <span className="progress">
+                              <span style={{ width: `${pct}%`, background: p.color }} />
+                            </span>
+                            <span className="small">{pct}%</span>
+                          </span>
+                        )}
+                        {c === 'open' && <span className="small">{p.open_count} <span className="muted">/ {p.task_count}</span></span>}
+                        {c === 'start' && <span className="small">{date(p.start_date)}</span>}
+                        {c === 'due' && <span className="small">{date(p.due_date)}</span>}
+                        {c === 'team' && (p.members.length ? <AvatarStack users={p.members} max={4} size={22} /> : <span className="muted">—</span>)}
+                      </td>
+                    ))}
+                  </tr>
+                )
+              })}
+            </tbody>
+          ))}
+        </table>
+      </div>
     </div>
   )
 }
 
 const COLORS = ['#4f46e5', '#0891b2', '#059669', '#d97706', '#db2777', '#7c3aed', '#e11d48', '#475569']
 
-function NewProjectModal({ onClose }: { onClose: () => void }) {
+export function NewProjectModal({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
   const { showToast, invalidate } = useApp()
   const { projectWorkspaces } = usePermissions()

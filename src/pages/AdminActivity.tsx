@@ -206,6 +206,11 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '')
 const roleLabel = (v: unknown) => ROLE_LABELS[str(v) as WorkspaceRole] ?? str(v)
 const B = ({ children }: { children: ReactNode }) => <strong>{children}</strong>
 
+/** One activity line ("Sara moved X to Done"). Also used by a project's Overview tab. */
+export function ActivityText({ entry }: { entry: ActivityEntry }) {
+  return <>{describe(entry)}</>
+}
+
 function describe(e: ActivityEntry): ReactNode {
   const who = <B>{e.actor?.name ?? 'Someone'}</B>
   const thing = <B>{e.entity_name ?? 'an item'}</B>

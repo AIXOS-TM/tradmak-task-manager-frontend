@@ -134,6 +134,8 @@ export interface Task {
   assigned_by: string | null
   created_by: string
   meeting_id: string | null
+  /** The milestone it counts towards (migration 016). */
+  milestone_id: string | null
   /** When work starts (migration 013). */
   start_date: string | null
   due_date: string | null
@@ -234,8 +236,22 @@ export interface DashboardSummary {
 }
 
 export type TaskPatch = Partial<
-  Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'due_date' | 'start_date' | 'estimate_minutes' | 'assignee_id' | 'list_id' | 'position'>
+  Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'due_date' | 'start_date' | 'estimate_minutes' | 'assignee_id' | 'list_id' | 'position' | 'milestone_id'>
 >
+
+/** A big checkpoint in a project (migration 016). Progress comes from the tasks linked to it. */
+export interface Milestone {
+  id: string
+  project_id: string
+  title: string
+  description: string
+  due_date: string | null
+  completed_at: string | null
+  completed_by: string | null
+  created_at: string
+  task_count: number
+  done_count: number
+}
 
 // ---------- Organization admin ----------
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import { DueDate, PriorityBadge } from '../components/Badges'
 import Icon from '../components/Icon'
@@ -37,6 +37,9 @@ export default function People() {
   const [query, setQuery] = useState('')
   const [role, setRole] = useState<'all' | WorkspaceRole>('all')
   const [openId, setOpenId] = useState<string | null>(null)
+  // /people?person=<id> (from Ctrl+K search) opens that person's panel.
+  const [params, setParams] = useSearchParams()
+  const linkedId = params.get('person')
 
   const today = todayISO()
   const weekStart = startOfWeek(today)
@@ -64,7 +67,8 @@ export default function People() {
 
   const offToday = (timeOff.data ?? []).filter((t) => t.start_date <= today && today <= t.end_date)
   const overloaded = rows.filter((r) => r.week && loadLevel(r.week.planned, r.week.capacity) === 'over').length
-  const open = rows.find((r) => r.member.id === openId) ?? null
+  const shownId = openId ?? linkedId
+  const open = rows.find((r) => r.member.id === shownId) ?? null
   const needs013 = load.error && /013/.test(load.error)
 
   return (
@@ -192,7 +196,10 @@ export default function People() {
           projects={(projects.data ?? []).filter((p) => p.workspace_id === workspaceId && p.members.some((u) => u.id === open.member.id))}
           timeOff={(timeOff.data ?? []).filter((t) => t.user_id === open.member.id)}
           has013={!needs013}
-          onClose={() => setOpenId(null)}
+          onClose={() => {
+            setOpenId(null)
+            if (linkedId) setParams({}, { replace: true })
+          }}
           onChanged={() => {
             members.reload()
             load.reload()

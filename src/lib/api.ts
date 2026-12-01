@@ -638,7 +638,7 @@ export const ATTACHMENT_BUCKET = 'taskapp-attachments'
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 export const MAX_ATTACHMENTS_PER_COMMENT = 5
 /** How long a download link works. */
-const ATTACHMENT_LINK_SECONDS = 60 * 60
+export const ATTACHMENT_LINK_SECONDS = 60 * 60
 
 interface AttachmentRow {
   id: string
@@ -1601,11 +1601,13 @@ export const api = {
    * (database/migrations/006). Filter by person and/or category; pass `before` from the previous page.
    */
   async activity(
-    workspaceId: string,
-    opts: { actorId?: string | null; category?: ActivityCategory; before?: number | null; limit?: number } = {},
+    workspaceId: string | null,
+    opts: { actorId?: string | null; projectId?: string | null; category?: ActivityCategory; before?: number | null; limit?: number } = {},
   ): Promise<ActivityPage> {
     const limit = opts.limit ?? 50
-    let query = client().from('activity_log').select('*').eq('workspace_id', workspaceId)
+    let query = client().from('activity_log').select('*')
+    if (workspaceId) query = query.eq('workspace_id', workspaceId)
+    if (opts.projectId) query = query.eq('project_id', opts.projectId)
     if (opts.actorId) query = query.eq('actor_id', opts.actorId)
     const types = ACTIVITY_TYPES[opts.category ?? 'all']
     if (types) query = query.in('entity_type', types)

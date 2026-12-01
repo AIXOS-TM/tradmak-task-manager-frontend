@@ -4,6 +4,9 @@ import { ApiError, api, errorMessage, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_
 import { usePermissions } from '../lib/permissions'
 import type { Attachment, Priority, Task, TaskPatch, TaskStatus } from '../lib/types'
 import { useApi } from '../lib/useApi'
+import { workItems } from '../lib/workItems'
+import { TaskFieldsSection } from './ProjectTabs'
+import { TaskTimeSection } from './TimeTracking'
 import { useApp, useCurrentUser } from '../store/useApp'
 import { formatDue, formatMinutes, formatShortDate, parseEstimate, timeAgo } from '../utils/format'
 import { PRIORITY_LABELS, PRIORITY_ORDER, STATUS_LABELS, STATUS_ORDER } from '../utils/labels'
@@ -92,6 +95,8 @@ function TaskPanelContent({ task, onSaved }: { task: Task; onSaved: (task: Task)
     inputRef: commentBox,
     people: (members.data ?? []).filter((m) => m.id !== currentUser.id).map((m) => ({ id: m.id, name: m.name, avatar_color: m.avatar_color, hint: m.role })),
   })
+  // Milestones of the task's project (migration 016; null = not run yet).
+  const milestones = useApi(() => workItems.milestones(task.project_id!), [task.project_id ?? ''], !!task.project_id, { cache: 'milestones' })
   const locked = saving || !canEdit
 
   const save = async (patch: TaskPatch) => {
@@ -334,6 +339,32 @@ function TaskPanelContent({ task, onSaved }: { task: Task; onSaved: (task: Task)
             </select>
           </dd>
 
+          {!isPersonal && !!milestones.data && (milestones.data.length > 0 || task.milestone_id) && (
+            <>
+              <dt>Milestone</dt>
+              <dd>
+                <select
+                  id="tp-milestone"
+                  className="pill-select"
+                  value={task.milestone_id ?? ''}
+                  disabled={locked}
+                  onChange={(e) => void save({ milestone_id: e.target.value || null })}
+                  aria-label="Milestone"
+                >
+                  <option value="">No milestone</option>
+                  {milestones.data
+                    .filter((m) => !m.completed_at || m.id === task.milestone_id)
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.title}
+                        {m.due_date ? ` · ${m.due_date}` : ''}
+                      </option>
+                    ))}
+                </select>
+              </dd>
+            </>
+          )}
+
           {!isPersonal && (
             <>
               <dt>Assigned by</dt>
@@ -366,6 +397,9 @@ function TaskPanelContent({ task, onSaved }: { task: Task; onSaved: (task: Task)
             )}
           </dd>
         </dl>
+
+        {!isPersonal && <TaskFieldsSection task={task} canEdit={canEdit} />}
+        <TaskTimeSection task={task} />
 
         <section className="panel-section">
           <h3>Description</h3>

@@ -3,18 +3,31 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { chat, CHAT_READ_EVENT, useChatUpdates } from '../lib/chat'
 import { desktopEnabled, desktopSupported, disableDesktop, enableDesktop, notifications, NOTIFICATIONS_CHANGED, useNotificationUpdates, type AppNotification, type NotificationKind } from '../lib/notifications'
+import { openSearch } from '../lib/search'
 import { useTheme } from '../lib/theme'
 import { useApi } from '../lib/useApi'
 import { useApp, useAuth, useCurrentUser } from '../store/useApp'
 import { daysUntil, timeAgo } from '../utils/format'
 import Avatar from './Avatar'
 import Icon, { type IconName } from './Icon'
+import CommandPalette from './CommandPalette'
 import Onboarding, { HelpMenu } from './Onboarding'
+import QuickAdd from './QuickAdd'
+import SidebarProjects from './SidebarProjects'
+import { TimerButton } from './TimeTracking'
+import { templates } from '../lib/templates'
 import TaskPanel from './TaskPanel'
+import '../styles/work-items.css'
 
 const NAV: { to: string; label: string; icon: IconName; adminOnly?: boolean; managerOnly?: boolean }[] = [
+  { to: '/home', label: 'Home', icon: 'barChart' },
   { to: '/dashboard', label: 'My work', icon: 'tasks' },
+  { to: '/inbox', label: 'Inbox', icon: 'bell' },
+  { to: '/calendar', label: 'Calendar', icon: 'calendar' },
   { to: '/projects', label: 'Projects', icon: 'folder' },
+  { to: '/tasks', label: 'Tasks', icon: 'list' },
+  { to: '/time', label: 'Time', icon: 'clock' },
+  { to: '/templates', label: 'Templates', icon: 'layers' },
   { to: '/meetings', label: 'Meetings', icon: 'mic' },
   { to: '/chat', label: 'Chat', icon: 'message' },
   { to: '/people', label: 'People', icon: 'users' },
@@ -67,6 +80,18 @@ export default function Layout() {
     navigate({ pathname: location.pathname, search: params.toString() ? `?${params}` : '' }, { replace: true })
   }, [location.search, location.pathname, openTask, navigate])
   const summary = useApi(() => api.summary(), [], true, { cache: 'summary', persist: true })
+  // Recurring tasks that are due get created when someone opens the app (migration 018).
+  const { invalidate } = useApp()
+  useEffect(() => {
+    void templates.runRecurring().then((made) => made > 0 && invalidate())
+  }, [currentUser.id, invalidate])
+  const inbox = useApi(() => notifications.list(), [], true, { cache: 'notifications', persist: true })
+  const reloadInbox = inbox.reload
+  useEffect(() => {
+    window.addEventListener(NOTIFICATIONS_CHANGED, reloadInbox)
+    return () => window.removeEventListener(NOTIFICATIONS_CHANGED, reloadInbox)
+  }, [reloadInbox])
+  const inboxUnread = (inbox.data ?? []).filter((n) => !n.read_at).length
   const projects = useApi(() => api.projects(), [], true, { cache: 'projects', persist: true })
 
   return (
@@ -82,12 +107,17 @@ export default function Layout() {
           </button>
         </div>
 
+        <div className="sidebar-quick">
+          <QuickAdd onNavigate={() => setNavOpen(false)} />
+        </div>
+
         <nav className="sidebar-nav" onClick={() => setNavOpen(false)}>
           {NAV.filter((item) => (!item.adminOnly || isAdminAnywhere) && (!item.managerOnly || isManagerAnywhere)).map((item) => (
             <NavLink key={item.to} to={item.to} className="nav-item" data-tour={`nav-${item.to.slice(1)}`}>
               <Icon name={item.icon} />
               <span>{item.label}</span>
               {item.to === '/dashboard' && !!summary.data?.open && <span className="nav-count">{summary.data.open}</span>}
+              {item.to === '/inbox' && !!inboxUnread && <span className="nav-count">{inboxUnread > 99 ? '99+' : inboxUnread}</span>}
               {item.to === '/chat' && !!chatUnread.data && (
                 <span className="nav-count nav-count-chat" title="Unread messages">
                   {chatUnread.data > 99 ? '99+' : chatUnread.data}
@@ -101,17 +131,7 @@ export default function Layout() {
             </NavLink>
           ))}
 
-          <div className="sidebar-section-title">Projects</div>
-          {projects.error && <div className="sidebar-note">Couldn't load projects</div>}
-          {!projects.data && !projects.error && <div className="sidebar-note">Loading…</div>}
-          {projects.data?.length === 0 && <div className="sidebar-note">No projects yet</div>}
-          {projects.data?.map((p) => (
-            <NavLink key={p.id} to={`/projects/${p.id}`} className="nav-item nav-project">
-              <span className="dot" style={{ background: p.color }} />
-              <span className="truncate">{p.name}</span>
-              {p.is_private && <Icon name="lock" size={12} className="nav-private" aria-label="Private project" />}
-            </NavLink>
-          ))}
+          <SidebarProjects projects={projects.data} error={projects.error} userId={currentUser.id} />
         </nav>
 
         <div className="sidebar-footer">
@@ -135,6 +155,7 @@ export default function Layout() {
           </button>
           <GlobalSearch />
           <div className="topbar-actions">
+            <TimerButton />
             <HelpMenu />
             <ThemeToggle />
             <Notifications />
@@ -152,6 +173,7 @@ export default function Layout() {
       <TaskPanel />
       <ToastHost />
       <Onboarding setNavOpen={setNavOpen} />
+      <CommandPalette />
     </div>
   )
 }
@@ -167,58 +189,15 @@ function ThemeToggle() {
   )
 }
 
-/** Searches the current user's tasks (assigned + personal). */
+/** Looks like a search box; opens the Ctrl+K search (tasks, projects, people, pages). */
 function GlobalSearch() {
-  const { openTask } = useApp()
-  const [query, setQuery] = useState('')
-  const [focused, setFocused] = useState(false)
-  const q = query.trim().toLowerCase()
-  // Only fetch once the user starts searching.
-  const tasks = useApi(() => api.myTasks('all'), [], focused || !!q, { cache: 'my-tasks:all', persist: true })
-  const results = q && tasks.data ? tasks.data.filter((t) => t.title.toLowerCase().includes(q)).slice(0, 6) : []
-
+  const mac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
   return (
-    <div className="search" data-tour="search">
+    <button type="button" className="search search-trigger" data-tour="search" onClick={openSearch} aria-label="Search (Ctrl+K)">
       <Icon name="search" size={16} className="search-icon" />
-      <input
-        type="search"
-        placeholder="Search my tasks…"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setTimeout(() => setFocused(false), 150)}
-        aria-label="Search my tasks"
-      />
-      {focused && q && (
-        <div className="dropdown search-results">
-          {tasks.error ? (
-            <div className="dropdown-empty">{tasks.error}</div>
-          ) : !tasks.data ? (
-            <div className="dropdown-empty">Searching…</div>
-          ) : results.length === 0 ? (
-            <div className="dropdown-empty">No tasks match “{query}”</div>
-          ) : (
-            results.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className="dropdown-item"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  openTask(t.id)
-                  setQuery('')
-                  setFocused(false)
-                }}
-              >
-                <span className="dot" style={{ background: t.project?.color ?? '#0f766e' }} />
-                <span className="truncate">{t.title}</span>
-                <span className="muted small truncate">{t.project?.name ?? 'Personal'}</span>
-              </button>
-            ))
-          )}
-        </div>
-      )}
-    </div>
+      <span className="search-placeholder">Search tasks, projects, people…</span>
+      <kbd className="search-kbd">{mac ? '⌘' : 'Ctrl'} K</kbd>
+    </button>
   )
 }
 
@@ -246,6 +225,7 @@ const KIND_ICON: Record<NotificationKind, IconName> = {
   channel_added: 'users',
   project_added: 'folder',
   meeting_ready: 'mic',
+  automation: 'sparkles',
 }
 
 /**
