@@ -195,7 +195,7 @@ function GlobalSearch() {
   return (
     <button type="button" className="search search-trigger" data-tour="search" onClick={openSearch} aria-label="Search (Ctrl+K)">
       <Icon name="search" size={16} className="search-icon" />
-      <span className="search-placeholder">Search tasks, projects, people…</span>
+      <span className="search-placeholder">Search</span>
       <kbd className="search-kbd">{mac ? '⌘' : 'Ctrl'} K</kbd>
     </button>
   )

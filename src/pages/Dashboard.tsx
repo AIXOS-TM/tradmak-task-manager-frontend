@@ -11,7 +11,7 @@ import { usePermissions } from '../lib/permissions'
 import type { Priority, Project, Task, TaskSource, TaskStatus } from '../lib/types'
 import { useApi } from '../lib/useApi'
 import { useApp, useCurrentUser } from '../store/useApp'
-import { addDays, formatDateTime, formatDue, formatLongDate, formatMinutes, formatShortDate, greeting, todayISO } from '../utils/format'
+import { addDays, formatDateTime, formatDue, formatLongDate, formatMinutes, formatShortDate, todayISO } from '../utils/format'
 import { PRIORITY_LABELS, PRIORITY_ORDER } from '../utils/labels'
 import '../styles/dashboard.css'
 import '../styles/planning.css'
@@ -162,9 +162,7 @@ export default function Dashboard() {
       <div className="page-header">
         <div>
           <p className="eyebrow">{formatLongDate(todayISO())}</p>
-          <h1>
-            {greeting()}, {currentUser.name.split(' ')[0]}
-          </h1>
+          <h1>My work</h1>
           <p className="muted">
             {s ? (
               <>
@@ -219,9 +217,6 @@ export default function Dashboard() {
       <div className="stat-grid">
         {stats.map((st) => (
           <div key={st.label} className={`card stat-card ${!s ? 'is-loading' : ''}`}>
-            <span className={`stat-icon tone-${st.tone}`}>
-              <Icon name={st.icon} size={20} />
-            </span>
             <div>
               <div className="stat-label">{st.label}</div>
               <div className="stat-value">{st.value}</div>

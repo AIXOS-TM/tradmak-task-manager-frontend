@@ -71,7 +71,7 @@ export default function Projects() {
           <div className="segmented" role="tablist" aria-label="Filter projects">
             {FILTERS.map((f) => (
               <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'active' : ''} onClick={() => setFilter(f)}>
-                {f === 'all' ? 'All' : f === 'starred' ? '★ Starred' : PROJECT_STATUS_LABELS[f]}
+                {f === 'all' ? 'All' : f === 'starred' ? 'Starred' : PROJECT_STATUS_LABELS[f]}
               </button>
             ))}
           </div>
@@ -175,7 +175,7 @@ export default function Projects() {
                 <div className="project-card-foot">
                   <span className="project-stat">
                     <Icon name="tasks" size={15} />
-                    {p.task_count} tasks
+                    {p.task_count} task{p.task_count === 1 ? '' : 's'}
                     <span className="muted">· {p.open_count} open</span>
                   </span>
                   <AvatarStack users={p.members} max={4} size={26} />

@@ -24,10 +24,11 @@
   width: var(--sidebar-w);
   display: flex;
   flex-direction: column;
-  background: #15172e;
-  color: #c3c6dc;
+  background: var(--side-bg);
+  color: var(--side-text);
+  border-right: 1px solid var(--side-line);
   z-index: 40;
-  transition: transform 0.25s ease;
+  transition: transform 0.3s var(--ease);
 }
 
 .sidebar-brand {
@@ -36,39 +37,38 @@
   gap: 10px;
   height: var(--topbar-h);
   padding: 0 20px;
-  color: #fff;
-  font-weight: 700;
-  font-size: 16px;
-  letter-spacing: -0.01em;
+  color: var(--side-text-strong);
+  font-weight: 600;
+  font-size: 15px;
 }
 
+/* The mark: a flat ledger tick in one solid colour. */
 .brand-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: linear-gradient(135deg, #6366f1, #4f46e5);
-  color: #fff;
-  box-shadow: 0 4px 10px rgba(79, 70, 229, 0.4);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--side-text-strong);
+  color: var(--side-bg);
   flex: none;
 }
 
 .sidebar-close {
   display: none;
   margin-left: auto;
-  color: #c3c6dc;
+  color: var(--side-text);
 }
 .sidebar-close:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  background: var(--side-hover);
+  color: var(--side-text-strong);
 }
 
 .sidebar-nav {
   flex: 1;
   overflow-y: auto;
-  padding: 8px 12px;
+  padding: 4px 12px 12px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -77,67 +77,68 @@
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 40px;
-  padding: 0 12px;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
   border-radius: var(--radius);
-  color: #c3c6dc;
+  border: 1px solid transparent;
+  color: var(--side-text);
   font-weight: 500;
-  transition: background 0.15s, color 0.15s;
+  transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
   position: relative;
 }
+.nav-item svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.75;
+  color: var(--side-muted);
+  flex: none;
+}
 .nav-item:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
+  background: var(--side-hover);
+  color: var(--side-text-strong);
 }
 .nav-item.active {
-  background: rgba(99, 102, 241, 0.2);
-  color: #fff;
-}
-.nav-item.active::before {
-  content: '';
-  position: absolute;
-  left: -12px;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: #818cf8;
+  background: var(--side-active);
+  border-color: var(--side-line);
+  color: var(--side-text-strong);
+  box-shadow: var(--shadow-sm);
 }
 .nav-item.active svg {
-  color: #a5b4fc;
+  color: var(--side-text-strong);
 }
 
 .nav-count {
   margin-left: auto;
-  min-width: 22px;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e0e2f0;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--side-muted);
+  font-family: var(--font-mono);
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 400;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
 }
-.nav-count-ai {
-  background: #7c3aed;
-  color: #fff;
+.nav-count-ai,
+.nav-count-chat {
+  background: var(--accent-soft-2);
+  color: var(--accent-text);
+  justify-content: center;
 }
 
 .sidebar-section-title {
-  margin: 20px 12px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #7c80a0;
+  margin: 20px 10px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--side-muted);
 }
 
 .nav-project {
-  height: 34px;
+  height: 32px;
   font-size: 13.5px;
 }
 
@@ -145,25 +146,26 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 12px 16px;
+  border-top: 1px solid var(--side-line);
 }
 .sidebar-user {
   flex: 1;
   min-width: 0;
 }
 .sidebar-user .strong {
-  color: #fff;
+  color: var(--side-text-strong);
+  font-weight: 500;
 }
 .sidebar-user .small {
-  color: #8f93b0;
+  color: var(--side-muted);
 }
 .sidebar-footer .icon-btn {
-  color: #8f93b0;
+  color: var(--side-muted);
 }
 .sidebar-footer .icon-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  background: var(--side-hover);
+  color: var(--side-text-strong);
 }
 
 .sidebar-backdrop {
@@ -181,7 +183,6 @@
   height: var(--topbar-h);
   padding: 0 32px;
   background: var(--topbar-bg);
-  backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
 }
 
@@ -215,7 +216,7 @@
   outline: none;
   background: var(--surface);
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
 }
 .search-results {
   left: 0;
@@ -330,8 +331,8 @@
 }
 .panel-title {
   font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  letter-spacing: 0;
   line-height: 1.3;
   margin-bottom: 20px;
 }
@@ -397,7 +398,7 @@
   border-color: var(--violet-border-strong);
 }
 .meeting-chip .muted {
-  color: #8b5cf6;
+  color: var(--accent-text);
 }
 
 .panel-section {
@@ -460,7 +461,7 @@
 }
 .comment-input:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
 }
 .comment-input textarea {
   display: block;
@@ -507,15 +508,15 @@
   max-width: calc(100vw - 32px);
   padding: 12px 18px;
   border-radius: var(--radius);
-  background: #15172e;
-  color: #fff;
+  background: #171717;
+  color: #fafafa;
   font-weight: 500;
   box-shadow: var(--shadow-lg);
   z-index: 100;
   animation: toast-in 0.25s ease;
 }
 .toast svg {
-  color: #34d399;
+  color: #4cc38a;
   flex: none;
 }
 
@@ -580,10 +581,10 @@
 .sidebar-note {
   padding: 6px 12px;
   font-size: 12.5px;
-  color: #7c80a0;
+  color: var(--side-muted);
 }
 .toast-error {
-  background: #7f1d1d;
+  background: #5c1d1f;
 }
 .toast-error svg {
   color: #fca5a5;
@@ -754,8 +755,8 @@
 }
 
 .nav-count-chat {
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-soft-2);
+  color: var(--accent-text);
 }
 
 /* ---------- Notifications (bell) ---------- */
@@ -770,7 +771,7 @@
   background: var(--danger);
   color: #fff;
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 17px;
   text-align: center;
   box-shadow: 0 0 0 2px var(--surface);
@@ -825,10 +826,10 @@
 }
 .notif-section {
   padding: 10px 14px 6px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--text-3);
   border-bottom: 1px solid var(--border);
 }
@@ -904,6 +905,11 @@
   border-radius: 50%;
   background: var(--accent);
   color: #fff;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 12px;
+}
+
+:root[data-theme='dark'] .toast {
+  background: #2a2a2d;
+  box-shadow: 0 0 0 1px rgba(237, 237, 237, 0.08), var(--shadow-lg);
 }

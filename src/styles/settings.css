@@ -145,11 +145,11 @@
 }
 .theme-preview-dark {
   background: #0d0f1a;
-  color: #a5b4fc;
+  color: var(--accent-text);
 }
 .theme-preview-system {
   background: linear-gradient(135deg, #f5f6fa 50%, #0d0f1a 50%);
-  color: #6366f1;
+  color: var(--accent);
 }
 @media (max-width: 480px) {
   .theme-options {

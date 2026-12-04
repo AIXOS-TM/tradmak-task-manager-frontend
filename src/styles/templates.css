@@ -6,8 +6,8 @@
   margin: 18px 0 10px;
   font-size: 13px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--text-3);
 }
 .tpl-grid {

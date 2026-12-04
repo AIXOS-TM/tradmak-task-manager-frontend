@@ -48,8 +48,8 @@
 }
 .nav-star {
   margin-left: auto;
-  color: #fbbf24;
-  fill: #fbbf24;
+  color: #d4a72c;
+  fill: #d4a72c;
   flex: none;
 }
 .nav-star + .nav-private {
@@ -58,7 +58,7 @@
 .nav-all-projects {
   height: 32px;
   font-size: 13px;
-  color: #9a9dba;
+  color: var(--side-muted);
 }
 
 /* ---------- Star button ---------- */
@@ -178,10 +178,10 @@
 }
 .palette-group {
   padding: 10px 10px 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--text-3);
 }
 .palette-item {
@@ -388,8 +388,8 @@
   color: var(--text-3);
   font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0;
   text-align: left;
 }
 .th-sort:hover {
@@ -483,8 +483,8 @@
   margin: 0 0 8px;
   font-size: 13px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 .milestone-list {
   list-style: none;

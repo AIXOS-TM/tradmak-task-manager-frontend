@@ -15,8 +15,8 @@
   color: var(--text-3);
   font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 /* ---------- Toolbars ---------- */
@@ -67,7 +67,7 @@
 }
 .timer-big {
   font-size: 30px;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -393,7 +393,7 @@
 .widget-big {
   margin: 0;
   font-size: 30px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .mini-bars {
   display: grid;
@@ -462,7 +462,7 @@
 }
 .ov-stat-value {
   font-size: 24px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .ov-stat-label {
   color: var(--text-3);
@@ -714,7 +714,7 @@
 }
 .rule-when,
 .rule-then {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--accent-text);
 }
 .rule-form {
@@ -825,7 +825,7 @@
   color: var(--text-3);
   font-weight: 600;
   font-size: 12px;
-  text-transform: uppercase;
+  text-transform: none;
 }
 .gantt-noone {
   width: 18px;

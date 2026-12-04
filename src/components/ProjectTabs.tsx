@@ -12,7 +12,7 @@ import { daysUntil, formatDue, timeAgo } from '../utils/format'
 import { PRIORITY_LABELS, PRIORITY_ORDER, STATUS_LABELS, STATUS_ORDER } from '../utils/labels'
 import Avatar from './Avatar'
 import { StatusBadge } from './Badges'
-import Icon from './Icon'
+import Icon, { type IconName } from './Icon'
 import { EmptyState, ErrorState, LoadingState } from './States'
 import { LogTimeModal } from './TimeTracking'
 
@@ -88,7 +88,7 @@ export function ProjectOverview({ project, tasks, milestones, manager, onOpenTab
         {card(
           'Late & due soon',
           late.length + week.length === 0 ? (
-            <p className="muted ov-empty">Nothing late or due this week. 🎉</p>
+            <p className="muted ov-empty">Nothing late or due this week</p>
           ) : (
             <ul className="ov-list">
               {[...late, ...week].slice(0, 8).map((t) => (
@@ -266,7 +266,7 @@ export function ProjectTime({ project, manager }: { project: Project; manager: b
 // Files
 // ---------------------------------------------------------------------------
 
-const fileIcon = (mime: string) => (mime.startsWith('image/') ? '🖼️' : mime.startsWith('video/') ? '🎬' : mime.startsWith('audio/') ? '🎵' : mime === 'application/pdf' ? '📄' : /sheet|excel|csv/.test(mime) ? '📊' : /word|document/.test(mime) ? '📝' : /zip|compressed/.test(mime) ? '🗜️' : '📎')
+const fileIcon = (mime: string): IconName => (mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'play' : mime.startsWith('audio/') ? 'mic' : /sheet|excel|csv/.test(mime) ? 'table' : 'file')
 const size = (b: number) => (b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1048576).toFixed(1)} MB`)
 
 export function ProjectFiles({ project }: { project: Project }) {
@@ -297,7 +297,7 @@ export function ProjectFiles({ project }: { project: Project }) {
           {list.map((f) => (
             <li key={f.id} className="card file-card">
               <span className="file-icon" aria-hidden="true">
-                {f.mime_type.startsWith('image/') && f.url ? <img src={f.url} alt="" loading="lazy" /> : fileIcon(f.mime_type)}
+                {f.mime_type.startsWith('image/') && f.url ? <img src={f.url} alt="" loading="lazy" /> : <Icon name={fileIcon(f.mime_type)} size={20} />}
               </span>
               <div className="file-main">
                 {f.url ? (

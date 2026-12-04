@@ -95,7 +95,7 @@ function WelcomeForm({ initialName, email, workspaces, onDone, onCancel }: Welco
       <form className="card onboarding-card" onSubmit={onSubmit}>
         <Brand />
         <div>
-          <h1>Welcome! Set up your account</h1>
+          <h1>Set up your account</h1>
           <p className="muted">You're signed in as {email}. Add your details and a password for next time.</p>
         </div>
 

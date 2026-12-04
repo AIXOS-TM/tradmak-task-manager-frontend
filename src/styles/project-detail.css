@@ -125,7 +125,7 @@
 }
 .board-col.drag-over {
   background: var(--accent-soft);
-  border-color: #a5b4fc;
+  border-color: var(--accent-text);
 }
 
 .board-col-head {

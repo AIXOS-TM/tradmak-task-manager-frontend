@@ -12,10 +12,7 @@
   justify-content: space-between;
   padding: 40px 56px;
   color: #fff;
-  background:
-    radial-gradient(circle at 15% 20%, rgba(129, 140, 248, 0.45), transparent 45%),
-    radial-gradient(circle at 85% 80%, rgba(167, 139, 250, 0.35), transparent 45%),
-    linear-gradient(150deg, #312e81 0%, #1e1b4b 60%, #15172e 100%);
+  background: #171717;
   overflow: hidden;
 }
 
@@ -23,7 +20,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 18px;
 }
 
@@ -31,40 +28,128 @@
   max-width: 460px;
 }
 .login-hero-body h1 {
-  font-size: 2.4rem;
+  font-size: 40px;
+  font-weight: 500;
   line-height: 1.15;
   margin-bottom: 16px;
 }
 .login-hero-body p {
-  color: #c7d2fe;
+  color: #a1a1a6;
   font-size: 16px;
   margin-bottom: 28px;
+}
+
+.login-hero .brand-mark {
+  background: #ededed;
+  color: #171717;
+}
+.login-hero-body p {
+  margin-bottom: 32px;
+}
+
+/* The one moment on the page: a meeting line becoming a task. */
+.login-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 440px;
+  margin-bottom: 32px;
+}
+.lp-meeting,
+.lp-task {
+  border: 1px solid rgba(237, 237, 237, 0.1);
+  border-radius: 12px;
+  background: #1f1f21;
+  padding: 16px;
+}
+.lp-meta,
+.lp-due {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: #85858b;
+}
+.lp-quote {
+  margin: 8px 0 !important;
+  color: #ededed !important;
+  font-size: 15px !important;
+}
+.lp-who {
+  font-size: 12.5px;
+  color: #a1a1a6;
+}
+.lp-arrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 16px;
+  color: #85858b;
+  font-size: 12.5px;
+}
+.lp-arrow svg {
+  transform: rotate(90deg);
+}
+.lp-task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #ededed;
+  border-color: transparent;
+  color: #171717;
+}
+.lp-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid #a1a1a6;
+}
+.lp-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+.lp-tag {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #fbe9e1;
+  color: #b3401b;
+  font-size: 12px;
+  font-weight: 500;
+}
+.lp-task .lp-due {
+  color: #525252;
+}
+.lp-avatar {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #0f766e;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
 }
 
 .login-features {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 .login-features li {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-weight: 500;
-  color: #e0e7ff;
+  gap: 10px;
+  font-weight: 400;
+  color: #a1a1a6;
 }
 .login-features svg {
   flex: none;
-  width: 34px;
-  height: 34px;
-  padding: 8px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #c7d2fe;
+  color: #85858b;
 }
 
 .login-hero-foot {
-  color: #a5b4fc;
+  color: #85858b;
   font-size: 13px;
 }
 
@@ -83,8 +168,8 @@
   gap: 16px;
 }
 .login-card h2 {
-  font-size: 1.75rem;
-  font-weight: 700;
+  font-size: 28px;
+  font-weight: 500;
   letter-spacing: -0.02em;
 }
 .login-card > .muted {
@@ -95,7 +180,7 @@
   display: none;
   align-items: center;
   gap: 10px;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 17px;
   margin-bottom: 8px;
 }

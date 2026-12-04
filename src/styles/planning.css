@@ -104,14 +104,14 @@
 }
 .client-card-title h2 {
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .client-avatar {
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
   border-radius: 12px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.02em;
 }
 .client-stats,
@@ -180,9 +180,9 @@
 }
 .client-info h2 {
   font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--text-3);
   margin-top: 6px;
 }
@@ -269,8 +269,8 @@ button.people-row:hover {
   color: var(--text-3);
   font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0;
   cursor: default;
 }
 .people-person {
@@ -449,7 +449,7 @@ button.people-row:hover {
   align-items: center;
   gap: 8px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .person-tasks,
 .off-list,
@@ -547,7 +547,7 @@ button.people-row:hover {
   background: var(--surface);
   color: var(--text-2);
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 .weekday.on {
@@ -602,8 +602,8 @@ button.people-row:hover {
   color: var(--text-3);
   font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0;
   background: var(--surface-2);
 }
 .wl-day {
@@ -613,8 +613,8 @@ button.people-row:hover {
   padding: 8px 4px;
   background: var(--surface-2);
   color: var(--text-3);
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12px;
+  text-transform: none;
 }
 .wl-day strong {
   color: var(--text);
@@ -810,8 +810,8 @@ button.people-row:hover {
 }
 .tl-head .tl-label-col {
   background: var(--surface-2);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 .tl-track {
   position: relative;

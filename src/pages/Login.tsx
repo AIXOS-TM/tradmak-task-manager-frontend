@@ -79,21 +79,35 @@ export default function Login() {
           Tradmak Tasks
         </div>
         <div className="login-hero-body">
-          <h1>Turn meetings into work that gets done.</h1>
-          <p>
-            Plan projects, track every task and let AI pull action items out of
-            your meetings automatically.
-          </p>
+          <h1>Turn meetings into work that gets done</h1>
+          <p>Plan projects, track every task and let AI pull the action items out of your meetings.</p>
+          <div className="login-preview" aria-hidden="true">
+            <div className="lp-meeting">
+              <span className="lp-meta">Weekly sync · 00:12:48</span>
+              <p className="lp-quote">“Main Friday tak pricing sheet update kar dunga.”</p>
+              <span className="lp-who">David Kim</span>
+            </div>
+            <div className="lp-arrow">
+              <Icon name="arrowRight" size={14} />
+              <span>became a task</span>
+            </div>
+            <div className="lp-task">
+              <span className="lp-check" />
+              <span className="lp-title">Update the pricing sheet</span>
+              <span className="lp-tag">High</span>
+              <span className="lp-due">Fri, Dec 4</span>
+              <span className="lp-avatar">DK</span>
+            </div>
+          </div>
           <ul className="login-features">
             <li>
-              <Icon name="sparkles" /> AI finds the action items in your
-              meetings
+              <Icon name="sparkles" size={16} /> AI finds the action items in your meetings
             </li>
             <li>
-              <Icon name="board" /> List and board views for every project
+              <Icon name="board" size={16} /> List, board and timeline views for every project
             </li>
             <li>
-              <Icon name="users" /> See who owns what across the team
+              <Icon name="users" size={16} /> See who owns what across the team
             </li>
           </ul>
         </div>
@@ -235,7 +249,7 @@ export default function Login() {
                 ? "Send reset link"
                 : isSignup
                   ? "Create account"
-                  : "Login"}
+                  : "Log in"}
             {!submitting && <Icon name="arrowRight" size={16} />}
           </button>
 

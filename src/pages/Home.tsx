@@ -39,11 +39,6 @@ function readLayout(uid: string): { order: WidgetId[]; hidden: WidgetId[] } {
   }
 }
 
-function greeting() {
-  const h = new Date().getHours()
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
-}
-
 /** /home — a dashboard of widgets you can show, hide and reorder. */
 export default function Home() {
   const user = useCurrentUser()
@@ -76,9 +71,7 @@ export default function Home() {
       <div className="page-header">
         <div>
           <p className="eyebrow">{formatLongDate(todayISO())}</p>
-          <h1>
-            {greeting()}, {user.name.split(' ')[0]}
-          </h1>
+          <h1>Home</h1>
         </div>
         <div className="page-header-actions">
           <button type="button" className={`btn ${editing ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
@@ -160,7 +153,7 @@ function TasksWidget() {
         ))}
       </div>
       {list.length === 0 ? (
-        <p className="muted ov-empty">{tab === 'late' ? 'Nothing late. 🎉' : 'Nothing here.'}</p>
+        <p className="muted ov-empty">{tab === 'late' ? 'Nothing late' : 'Nothing here.'}</p>
       ) : (
         <ul className="ov-list">
           {list.slice(0, 7).map((t) => (
@@ -247,7 +240,7 @@ function StarredWidget() {
   const projects = useApi(() => api.projects(), [], true, { cache: 'projects', persist: true })
   if (!projects.data) return <LoadingState label="Loading…" />
   const list = (stars.data ?? []).map((id) => projects.data!.find((p) => p.id === id)).filter((p) => !!p)
-  if (list.length === 0) return <p className="muted ov-empty">Star projects (☆) to keep them here and at the top of the sidebar.</p>
+  if (list.length === 0) return <p className="muted ov-empty">Star a project to keep it here and at the top of the sidebar.</p>
   return (
     <ul className="ov-list">
       {list.map((p) => {
