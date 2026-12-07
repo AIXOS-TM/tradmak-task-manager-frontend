@@ -8,6 +8,7 @@ import { formatMinutes, parseEstimate } from '../utils/format'
 import { PRIORITY_LABELS, PRIORITY_ORDER, STATUS_LABELS, STATUS_ORDER } from '../utils/labels'
 import Avatar from './Avatar'
 import Icon from './Icon'
+import { TaskTemplateBar } from './Templates'
 
 interface Props {
   project: Project
@@ -113,6 +114,17 @@ export default function NewTaskModal({ project, lists, defaultStatus = 'todo', o
 
         <div className="modal-body">
           {error && <p className="form-error">{error}</p>}
+
+          <TaskTemplateBar
+            workspaceId={project.workspace_id}
+            current={{ title, description, priority, estimate_minutes: (() => { const m = parseEstimate(estimate); return Number.isNaN(m) ? null : m })() }}
+            onPick={(t) => {
+              setTitle(t.title)
+              setDescription(t.description)
+              setPriority(t.priority)
+              setEstimate(t.estimate_minutes ? formatMinutes(t.estimate_minutes) : '')
+            }}
+          />
 
           <label className="field">
             <span>Title</span>

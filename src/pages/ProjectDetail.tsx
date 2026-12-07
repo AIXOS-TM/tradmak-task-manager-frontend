@@ -1,22 +1,47 @@
-import { useState, type DragEvent, type FormEvent } from 'react'
+import { useEffect, useState, type DragEvent, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Avatar, { AvatarStack } from '../components/Avatar'
 import { DueDate, PriorityBadge, ProjectStatusBadge, StatusBadge } from '../components/Badges'
-import Icon from '../components/Icon'
+import Icon, { type IconName } from '../components/Icon'
+import { ProjectAutomations, ProjectFields, ProjectFiles, ProjectFinance, ProjectOverview, ProjectTime } from '../components/ProjectTabs'
+import Timeline from '../components/Timeline'
+import { SaveTemplateModal } from '../components/Templates'
+import MilestonesView from '../components/MilestonesView'
 import NewTaskModal from '../components/NewTaskModal'
+import { MilestoneForm } from '../components/QuickAdd'
+import StarButton from '../components/StarButton'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import TaskCheck from '../components/TaskCheck'
+import TaskTable from '../components/TaskTable'
 import { api, errorMessage } from '../lib/api'
 import { usePermissions } from '../lib/permissions'
 import type { Project, Task, TaskList, TaskStatus } from '../lib/types'
+import { useStars } from '../lib/useStars'
 import { useApi, type ApiState } from '../lib/useApi'
+import { rememberProject, workItems } from '../lib/workItems'
+import { extras } from '../lib/extras'
 import { useApp, useCurrentUser } from '../store/useApp'
 import { daysUntil, formatDue } from '../utils/format'
 import { STATUS_LABELS, STATUS_ORDER, byStatusThenDue } from '../utils/labels'
 import '../styles/projects.css'
 import '../styles/project-detail.css'
+import '../styles/work-items.css'
+import '../styles/extras.css'
 
-type View = 'list' | 'board'
+type View = 'overview' | 'list' | 'board' | 'table' | 'timeline' | 'milestones' | 'time' | 'files' | 'finance' | 'automations' | 'fields'
+const VIEWS: { id: View; label: string; icon: IconName; more?: boolean }[] = [
+  { id: 'overview', label: 'Overview', icon: 'barChart' },
+  { id: 'list', label: 'List', icon: 'list' },
+  { id: 'board', label: 'Board', icon: 'board' },
+  { id: 'table', label: 'Table', icon: 'table' },
+  { id: 'timeline', label: 'Timeline', icon: 'timeline' },
+  { id: 'milestones', label: 'Milestones', icon: 'flag' },
+  { id: 'time', label: 'Time', icon: 'clock', more: true },
+  { id: 'files', label: 'Files', icon: 'paperclip', more: true },
+  { id: 'finance', label: 'Finance', icon: 'briefcase', more: true },
+  { id: 'automations', label: 'Automations', icon: 'sparkles', more: true },
+  { id: 'fields', label: 'Fields', icon: 'settings', more: true },
+]
 
 export default function ProjectDetail() {
   const { projectId = '' } = useParams()
@@ -24,13 +49,26 @@ export default function ProjectDetail() {
   const project = useApi(() => api.project(projectId), [projectId], true, { cache: 'project', persist: true })
   const lists = useApi(() => api.projectLists(projectId), [projectId], true, { cache: 'project-lists', persist: true })
   const tasks = useApi(() => api.projectTasks(projectId), [projectId], true, { cache: 'project-tasks', persist: true })
-  const { canManageMembers } = usePermissions()
+  const milestones = useApi(() => workItems.milestones(projectId), [projectId], true, { cache: 'milestones' })
+  const stars = useStars()
+  const currentUser = useCurrentUser()
+  const { canManageMembers, canManageWork } = usePermissions()
+  const [showNewMilestone, setShowNewMilestone] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [savingTemplate, setSavingTemplate] = useState(false)
+  const fields = useApi(() => extras.fields(projectId), [projectId], true, { cache: 'fields' })
+  const taskIds = (tasks.data ?? []).map((t) => t.id).join(',')
+  const fieldValues = useApi(() => extras.fieldValues(taskIds ? taskIds.split(',') : []), [taskIds], !!fields.data?.length)
+  // Shown under "Recent" in the sidebar.
+  useEffect(() => {
+    if (projectId) rememberProject(currentUser.id, projectId)
+  }, [projectId, currentUser.id])
   const { showToast, invalidate } = useApp()
   const navigate = useNavigate()
   const [showNewTask, setShowNewTask] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
-  const view: View = params.get('view') === 'board' ? 'board' : 'list'
+  const view: View = VIEWS.some((v) => v.id === params.get('view')) ? (params.get('view') as View) : 'list'
 
   const deleteProject = async () => {
     if (!project.data) return
@@ -86,18 +124,25 @@ export default function ProjectDetail() {
 
   return (
     <div className="page">
-      <Link to="/projects" className="back-link">
-        <Icon name="chevronLeft" size={16} /> All projects
-      </Link>
+      <nav className="crumbs small" aria-label="Breadcrumb">
+        <Link to="/home">
+          <Icon name="home" size={13} /> Home
+        </Link>
+        <Icon name="chevronRight" size={12} />
+        <Link to="/projects">Projects</Link>
+        <Icon name="chevronRight" size={12} />
+        <span aria-current="page">{p.name}</span>
+      </nav>
 
-      <div className="card project-hero">
+      <div className="project-hero flat">
         <div className="project-hero-main">
-          <span className="project-icon lg" style={{ background: `${p.color}1a`, color: p.color }}>
-            <Icon name="folder" size={24} />
+          <span className="project-icon lg round" style={{ background: p.color, color: '#fff' }}>
+            <Icon name="folder" size={18} />
           </span>
           <div>
             <div className="project-hero-title">
               <h1>{p.name}</h1>
+              <StarButton projectId={p.id} name={p.name} starredIds={stars.data} />
               <ProjectStatusBadge status={p.status} />
               {canManageMembers(p.workspace_id) && (
                 <button type="button" className="link-btn link-danger small hero-delete" onClick={() => void deleteProject()} disabled={deleting}>
@@ -105,7 +150,7 @@ export default function ProjectDetail() {
                 </button>
               )}
             </div>
-            <p className="muted">{p.description || 'No description.'}</p>
+            {p.description && <p className="muted">{p.description}</p>}
           </div>
         </div>
         <div className="project-hero-stats">
@@ -141,27 +186,76 @@ export default function ProjectDetail() {
       </div>
 
       <div className="view-bar">
-        <div className="segmented" role="tablist" aria-label="View">
-          <button type="button" role="tab" aria-selected={view === 'list'} className={view === 'list' ? 'active' : ''} onClick={() => setParams({}, { replace: true })}>
-            <Icon name="list" size={15} /> List
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === 'board'}
-            className={view === 'board' ? 'active' : ''}
-            onClick={() => setParams({ view: 'board' }, { replace: true })}
-          >
-            <Icon name="board" size={15} /> Board
-          </button>
+        <div className="segmented project-tabs" role="tablist" aria-label="View">
+          {VIEWS.filter((v) => !v.more && (v.id !== 'milestones' || milestones.data !== null)).map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              role="tab"
+              aria-selected={view === v.id}
+              className={view === v.id ? 'active' : ''}
+              onClick={() => setParams(v.id === 'list' ? {} : { view: v.id }, { replace: true })}
+            >
+              <Icon name={v.icon} size={15} /> {v.label}
+              {v.id === 'milestones' && !!milestones.data?.length && <span className="seg-count">{milestones.data.length}</span>}
+            </button>
+          ))}
+          <div className="tab-more">
+            <button type="button" role="tab" aria-selected={!!VIEWS.find((v) => v.id === view)?.more} aria-haspopup="menu" aria-expanded={moreOpen} className={VIEWS.find((v) => v.id === view)?.more ? 'active' : ''} onClick={() => setMoreOpen((o) => !o)}>
+              {VIEWS.find((v) => v.id === view && v.more)?.label ?? 'More'} <Icon name="chevronDown" size={13} />
+            </button>
+            {moreOpen && (
+              <div className="dropdown tab-more-menu" role="menu" onMouseLeave={() => setMoreOpen(false)}>
+                {VIEWS.filter((v) => v.more).map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    role="menuitem"
+                    className="dropdown-item"
+                    onClick={() => {
+                      setMoreOpen(false)
+                      setParams({ view: v.id }, { replace: true })
+                    }}
+                  >
+                    <Icon name={v.icon} size={15} /> {v.label}
+                  </button>
+                ))}
+                {canManageWork(p.workspace_id) && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="dropdown-item"
+                    onClick={() => {
+                      setMoreOpen(false)
+                      setSavingTemplate(true)
+                    }}
+                  >
+                    <Icon name="layers" size={15} /> Save as template
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
         {view === 'board' && <span className="muted small hide-sm">Drag cards between columns to change their status.</span>}
-        <button type="button" className="btn btn-primary btn-sm view-bar-action" onClick={() => setShowNewTask(true)} disabled={!lists.data}>
-          <Icon name="plus" size={15} /> New task
-        </button>
+        {['overview', 'time', 'files', 'finance', 'automations', 'fields'].includes(view) ? null : view === 'milestones' ? (
+          canManageWork(p.workspace_id) && (
+            <button type="button" className="btn btn-primary btn-sm view-bar-action" onClick={() => setShowNewMilestone(true)}>
+              <Icon name="plus" size={15} /> New milestone
+            </button>
+          )
+        ) : (
+          <button type="button" className="btn btn-primary btn-sm view-bar-action" onClick={() => setShowNewTask(true)} disabled={!lists.data}>
+            <Icon name="plus" size={15} /> New task
+          </button>
+        )}
       </div>
 
       {showNewTask && lists.data && <NewTaskModal project={p} lists={lists.data} onClose={() => setShowNewTask(false)} />}
+      {savingTemplate && lists.data && tasks.data && (
+        <SaveTemplateModal project={p} lists={lists.data} tasks={tasks.data} onClose={() => setSavingTemplate(false)} />
+      )}
+      {showNewMilestone && <MilestoneForm projectId={p.id} projectName={p.name} onClose={() => setShowNewMilestone(false)} onSaved={milestones.reload} />}
 
       {tasks.error && !tasks.data ? (
         <div className="card">
@@ -177,6 +271,34 @@ export default function ProjectDetail() {
             <LoadingState label="Loading tasks…" />
           </div>
         )
+      ) : view === 'overview' ? (
+        <ProjectOverview project={p} tasks={tasks.data} milestones={milestones.data} manager={canManageWork(p.workspace_id)} onOpenTab={(v) => setParams({ view: v }, { replace: true })} />
+      ) : view === 'timeline' ? (
+        <Timeline tasks={tasks.data} milestones={milestones.data} />
+      ) : view === 'time' ? (
+        <ProjectTime project={p} manager={canManageWork(p.workspace_id)} />
+      ) : view === 'files' ? (
+        <ProjectFiles project={p} />
+      ) : view === 'finance' ? (
+        <ProjectFinance project={p} manager={canManageWork(p.workspace_id)} />
+      ) : view === 'automations' ? (
+        <ProjectAutomations project={p} manager={canManageWork(p.workspace_id)} milestones={milestones.data} />
+      ) : view === 'fields' ? (
+        <ProjectFields project={p} manager={canManageWork(p.workspace_id)} />
+      ) : view === 'milestones' ? (
+        milestones.data ? (
+          <MilestonesView projectId={p.id} projectName={p.name} milestones={milestones.data} tasks={tasks.data} canManage={canManageWork(p.workspace_id)} reload={milestones.reload} />
+        ) : milestones.error ? (
+          <div className="card">
+            <ErrorState message={milestones.error} onRetry={milestones.reload} />
+          </div>
+        ) : (
+          <div className="card">
+            <LoadingState label="Loading milestones…" />
+          </div>
+        )
+      ) : view === 'table' ? (
+        <TaskTable tasks={tasks.data} storageKey="project" showProject={false} milestones={milestones.data} customFields={fields.data ?? undefined} fieldValues={fieldValues.data} emptyText="No tasks match these filters." />
       ) : view === 'list' ? (
         <ListView lists={lists.data} tasks={tasks.data} />
       ) : (
@@ -254,7 +376,9 @@ function ListView({ lists, tasks }: { lists: TaskList[]; tasks: Task[] }) {
   )
 }
 
-function BoardView({ project, tasks }: { project: Project; tasks: ApiState<Task[]> }) {
+/** Status columns with drag & drop. Without a project (Tasks → Board) it shows each card's project
+ *  and leaves out the per-column "Add task" form. */
+export function BoardView({ project, tasks }: { project: Project | null; tasks: ApiState<Task[]> }) {
   const { openTask, showToast, invalidate } = useApp()
   const currentUser = useCurrentUser()
   const { canEditTask } = usePermissions()
@@ -295,7 +419,7 @@ function BoardView({ project, tasks }: { project: Project; tasks: ApiState<Task[
   const submitNew = async (e: FormEvent, status: TaskStatus) => {
     e.preventDefault()
     const title = newTitle.trim()
-    if (!title || creating) return
+    if (!title || creating || !project) return
     setCreating(true)
     try {
       await api.createTask({ title, project_id: project.id, status, assignee_id: currentUser.id })
@@ -354,7 +478,7 @@ function BoardView({ project, tasks }: { project: Project; tasks: ApiState<Task[
                   onKeyDown={(e) => e.key === 'Enter' && openTask(t.id)}
                 >
                   <div className="board-card-top">
-                    <span className="list-tag">{t.list?.name ?? 'No list'}</span>
+                    <span className="list-tag">{project ? (t.list?.name ?? 'No list') : (t.project?.name ?? 'No project')}</span>
                     <PriorityBadge priority={t.priority} />
                   </div>
                   <h3>{t.title}</h3>
@@ -400,7 +524,7 @@ function BoardView({ project, tasks }: { project: Project; tasks: ApiState<Task[
                   </button>
                 </div>
               </form>
-            ) : (
+            ) : project && (
               <button
                 type="button"
                 className="board-add"

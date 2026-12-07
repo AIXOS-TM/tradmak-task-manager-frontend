@@ -20,6 +20,7 @@ export type NotificationKind =
   | 'channel_added'
   | 'project_added'
   | 'meeting_ready'
+  | 'automation'
 
 export interface AppNotification {
   id: string
@@ -31,6 +32,8 @@ export interface AppNotification {
   task_id: string | null
   channel_id: string | null
   read_at: string | null
+  /** Archived from the Inbox (migration 017). */
+  archived_at?: string | null
   created_at: string
   actor: UserRef | null
 }
@@ -50,9 +53,16 @@ const missing = (code?: string) => code === 'PGRST205' || code === '42P01'
 
 export const notifications = {
   /** Latest notifications, newest first. Empty (not an error) before migration 012. */
-  async list(): Promise<AppNotification[]> {
+  /** Newest first. Archived ones only when asked for (Inbox → Archived). */
+  async list(opts: { archived?: boolean; limit?: number } = {}): Promise<AppNotification[]> {
     const uid = await me()
-    const res = await client().from('notifications').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(PAGE)
+    const base = () => client().from('notifications').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(opts.limit ?? PAGE)
+    let res = await (opts.archived ? base().not('archived_at', 'is', null) : base().is('archived_at', null))
+    // Before migration 017 there is no archived_at column: nothing is archived yet.
+    if (res.error?.code === '42703' || res.error?.code === 'PGRST204') {
+      if (opts.archived) return []
+      res = await base()
+    }
     if (res.error && missing(res.error.code)) return []
     const rows = check<NotificationRow[]>(res, 'load notifications')
     const profiles = await fetchByIds<ProfileRow>('profiles', rows.map((r) => r.actor_id))

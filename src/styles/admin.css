@@ -288,8 +288,8 @@
   background: var(--surface-2);
   font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--text-3);
 }
 .members-row.is-deactivated .members-who {
@@ -388,9 +388,9 @@
   padding: 14px 0 6px;
   background: var(--surface);
   font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--text-3);
   z-index: 1;
 }

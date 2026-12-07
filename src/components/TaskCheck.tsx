@@ -17,7 +17,7 @@ export default function TaskCheck({ task, onChanged }: { task: Task; onChanged?:
     try {
       const updated = await api.updateTask(task.id, { status: done ? 'todo' : 'done' })
       onChanged?.(updated)
-      if (!done) showToast(`Nice! "${task.title}" is done`)
+      if (!done) showToast(`“${task.title}” is done`)
       invalidate()
     } catch (err) {
       showToast(errorMessage(err), 'error')

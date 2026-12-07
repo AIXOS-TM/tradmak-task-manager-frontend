@@ -2,6 +2,14 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import RequireAuth from './components/RequireAuth'
 import Admin from './pages/Admin'
+import Calendar from './pages/Calendar'
+import Home from './pages/Home'
+import Inbox from './pages/Inbox'
+import Templates from './pages/Templates'
+import Time from './pages/Time'
+import MyActivity from './pages/MyActivity'
+import Finance from './pages/Finance'
+import Reports from './pages/Reports'
 import Chat from './pages/Chat'
 import Clients from './pages/Clients'
 import Dashboard from './pages/Dashboard'
@@ -14,6 +22,7 @@ import Projects from './pages/Projects'
 import ResetPassword from './pages/ResetPassword'
 import Resources from './pages/Resources'
 import Settings from './pages/Settings'
+import Tasks from './pages/Tasks'
 import Welcome from './pages/Welcome'
 
 function App() {
@@ -31,9 +40,17 @@ function App() {
           </RequireAuth>
         }
       >
+        <Route path="/home" element={<Home />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/inbox" element={<Inbox />} />
+        <Route path="/calendar" element={<Calendar />} />
+        <Route path="/time" element={<Time />} />
+        <Route path="/my-work/timesheet" element={<Time personal />} />
+        <Route path="/my-work/activity" element={<MyActivity />} />
+        <Route path="/templates" element={<Templates />} />
         <Route path="/projects" element={<Projects />} />
         <Route path="/projects/:projectId" element={<ProjectDetail />} />
+        <Route path="/tasks" element={<Tasks />} />
         <Route path="/meetings" element={<Meetings />} />
         <Route path="/meetings/new" element={<NewMeeting />} />
         <Route path="/meetings/:meetingId" element={<Meetings />} />
@@ -43,6 +60,8 @@ function App() {
         {/* The old Team page grew into People. */}
         <Route path="/team" element={<Navigate to="/people" replace />} />
         <Route path="/resources" element={<Resources />} />
+        <Route path="/finance" element={<Finance />} />
+        <Route path="/reports" element={<Reports />} />
         <Route path="/clients" element={<Clients />} />
         <Route path="/clients/:clientId" element={<Clients />} />
         <Route path="/admin" element={<Admin />} />

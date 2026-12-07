@@ -1,0 +1,137 @@
+/* Templates: project template cards, roles, task template bar, templates page. Theme variables only. */
+.tpl-tabs {
+  margin-bottom: 14px;
+}
+.tpl-section {
+  margin: 18px 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-3);
+}
+.tpl-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+.tpl-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 16px 14px 20px;
+  overflow: hidden;
+}
+.tpl-accent {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+}
+.tpl-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tpl-desc {
+  margin: 0;
+}
+.tpl-stats {
+  margin: 0;
+  color: var(--text-2);
+}
+.tpl-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.tpl-modal .tpl-grid {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+.tpl-roles {
+  margin: 4px 0 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tpl-roles legend {
+  padding: 0 4px;
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.tpl-role {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 10px;
+}
+.tpl-include {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.task-tpl-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+.task-tpl-bar .input-sm {
+  flex: 1 1 200px;
+  width: auto;
+}
+.tpl-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.tpl-desc-line {
+  white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@media (max-width: 900px) {
+  .tpl-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tpl-role {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Starter templates grouped by category (e.g. Beauty & Spa). */
+.tpl-cats {
+  margin-bottom: 4px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.tpl-cats button {
+  white-space: nowrap;
+}
+.tpl-cat + .tpl-cat {
+  margin-top: 4px;
+}
+.tpl-cat-title {
+  margin: 14px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}

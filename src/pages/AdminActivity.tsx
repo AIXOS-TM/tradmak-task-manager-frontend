@@ -70,7 +70,8 @@ export function RecentActivity({ workspaceId }: { workspaceId: string }) {
 }
 
 interface FeedProps {
-  workspaceId: string
+  /** null = every organization you can see (RLS decides). */
+  workspaceId: string | null
   actorId?: string | null
   category?: ActivityCategory
   limit?: number
@@ -78,7 +79,7 @@ interface FeedProps {
   compact?: boolean
 }
 
-function ActivityFeed({ workspaceId, actorId = null, category = 'all', limit = 40, compact = false }: FeedProps) {
+export function ActivityFeed({ workspaceId, actorId = null, category = 'all', limit = 40, compact = false }: FeedProps) {
   const first = useApi(() => api.activity(workspaceId, { actorId, category, limit }), [workspaceId, actorId, category, limit])
   const [older, setOlder] = useState<ActivityEntry[]>([])
   const [next, setNext] = useState<number | null | undefined>(undefined) // undefined = use the first page's cursor
@@ -205,6 +206,11 @@ function dayLabel(iso: string): string {
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 const roleLabel = (v: unknown) => ROLE_LABELS[str(v) as WorkspaceRole] ?? str(v)
 const B = ({ children }: { children: ReactNode }) => <strong>{children}</strong>
+
+/** One activity line ("Sara moved X to Done"). Also used by a project's Overview tab. */
+export function ActivityText({ entry }: { entry: ActivityEntry }) {
+  return <>{describe(entry)}</>
+}
 
 function describe(e: ActivityEntry): ReactNode {
   const who = <B>{e.actor?.name ?? 'Someone'}</B>

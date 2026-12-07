@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
+import PageHeader from '../components/PageHeader'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api, errorMessage } from '../lib/api'
 import { useTheme, type ThemeChoice } from '../lib/theme'
 import { useApp, useAuth, useCurrentUser } from '../store/useApp'
@@ -35,6 +37,17 @@ export default function Settings() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notif, setNotif] = useState<Record<NotifKey, boolean>>(loadPrefs)
+  const [params, setParams] = useSearchParams()
+  const isAdmin = workspaces.some((w) => w.member_role === 'owner' || w.member_role === 'admin')
+  type STab = 'profile' | 'notifications' | 'appearance' | 'shortcuts' | 'organization'
+  const TABS: { id: STab; label: string }[] = [
+    { id: 'profile', label: 'Profile' },
+    { id: 'notifications', label: 'Notifications' },
+    { id: 'appearance', label: 'Appearance' },
+    { id: 'shortcuts', label: 'Keyboard shortcuts' },
+    ...(isAdmin ? [{ id: 'organization' as STab, label: 'Organization' }] : []),
+  ]
+  const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'profile') as STab
 
   const dirty = name.trim() !== currentUser.name || role.trim() !== currentUser.role
 
@@ -68,13 +81,16 @@ export default function Settings() {
 
   return (
     <div className="page page-narrow">
-      <div className="page-header">
-        <div>
-          <h1>Settings</h1>
-          <p className="muted">Manage your profile and notifications.</p>
-        </div>
-      </div>
+      <PageHeader
+        crumbs={[{ label: 'Settings' }]}
+        icon="settings"
+        title="Settings"
+        tabs={TABS.map((t) => ({ ...t, onClick: () => setParams(t.id === 'profile' ? {} : { tab: t.id }, { replace: true }) }))}
+        active={tab}
+        sub={<p className="muted">Manage your profile and notifications.</p>}
+      />
 
+      {tab === 'profile' && (
       <form className="card settings-card" onSubmit={onSave}>
         <div className="settings-card-head">
           <h2>Profile</h2>
@@ -125,9 +141,27 @@ export default function Settings() {
           </button>
         </div>
       </form>
+      )}
 
-      <Appearance />
+      {tab === 'appearance' && <Appearance />}
+      {tab === 'shortcuts' && <Shortcuts />}
+      {tab === 'organization' && (
+        <section className="card settings-card">
+          <div className="settings-card-head">
+            <h2>Organization</h2>
+            <p className="muted small">Members, invites, roles, projects and organization settings live in Admin.</p>
+          </div>
+          <div className="settings-links">
+            <Link to="/admin" className="btn btn-secondary btn-sm">Organization settings</Link>
+            <Link to="/admin?tab=invites" className="btn btn-secondary btn-sm">Invite people</Link>
+            <Link to="/people?tab=roles" className="btn btn-secondary btn-sm">Roles & teams</Link>
+            <Link to="/finance?tab=rates" className="btn btn-secondary btn-sm">Rates</Link>
+            <Link to="/templates" className="btn btn-secondary btn-sm">Templates</Link>
+          </div>
+        </section>
+      )}
 
+      {tab === 'notifications' && (
       <section className="card settings-card">
         <div className="settings-card-head">
           <h2>Notifications</h2>
@@ -148,7 +182,47 @@ export default function Settings() {
           ))}
         </ul>
       </section>
+      )}
     </div>
+  )
+}
+
+const SHORTCUTS: { keys: string[]; what: string }[] = [
+  { keys: ['Ctrl', 'K'], what: 'Search everything' },
+  { keys: ['Ctrl', 'B'], what: 'Collapse or expand the sidebar' },
+  { keys: ['S'], what: 'Jump to a project' },
+  { keys: ['Esc'], what: 'Close a panel, menu or drawer' },
+  { keys: ['Quick add', 'T'], what: 'New task' },
+  { keys: ['Quick add', 'D'], what: 'New personal to-do' },
+  { keys: ['Quick add', 'L'], what: 'Log time' },
+  { keys: ['Quick add', 'M'], what: 'New milestone (managers)' },
+  { keys: ['Quick add', 'P'], what: 'New project (managers)' },
+  { keys: ['Quick add', 'E'], what: 'New meeting (managers)' },
+  { keys: ['Quick add', 'N'], what: 'New chat message' },
+]
+
+function Shortcuts() {
+  return (
+    <section className="card settings-card">
+      <div className="settings-card-head">
+        <h2>Keyboard shortcuts</h2>
+        <p className="muted small">Letter shortcuts don't fire while you're typing in a box.</p>
+      </div>
+      <ul className="shortcut-list">
+        {SHORTCUTS.map((s) => (
+          <li key={s.what}>
+            <span>{s.what}</span>
+            <span className="shortcut-keys">
+              {s.keys.map((k) => (
+                <kbd key={k} className="key-chip">
+                  {k}
+                </kbd>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

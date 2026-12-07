@@ -63,10 +63,10 @@
 }
 .chat-page .chat-section-title {
   padding: 4px 8px 6px;
-  font-size: 11.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--text-3);
 }
 .chat-page .chat-list-empty {
@@ -93,7 +93,7 @@
 }
 .chat-page .chat-item.unread .chat-item-name {
   color: var(--text);
-  font-weight: 700;
+  font-weight: 600;
 }
 .chat-page .chat-item-text {
   display: flex;
@@ -118,7 +118,7 @@
   border-radius: 8px;
   background: var(--neutral-soft);
   color: var(--text-2);
-  font-weight: 700;
+  font-weight: 600;
 }
 .chat-page .chat-hash-lg {
   width: 32px;
@@ -134,7 +134,7 @@
   background: var(--accent);
   color: #fff;
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -197,7 +197,7 @@
 }
 .chat-page .chat-header-text h2 {
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .chat-page .chat-back {
   display: none;
@@ -229,7 +229,7 @@
   background: var(--accent-soft);
   color: var(--accent-text);
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .chat-page .chat-start strong {
   font-size: 16px;

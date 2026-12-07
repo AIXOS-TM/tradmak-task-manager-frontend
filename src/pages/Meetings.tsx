@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import Avatar, { AvatarStack } from '../components/Avatar'
 import { DueDate, StatusBadge } from '../components/Badges'
 import Icon from '../components/Icon'
+import PageHeader from '../components/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import { api, errorMessage } from '../lib/api'
 import { meetingImport, type DraftListItem, type FathomConnection } from '../lib/meetingImport'
@@ -33,20 +34,22 @@ export default function Meetings() {
 
   return (
     <div className="page">
-      <div className="page-header">
-        <div>
-          <h1>Meetings</h1>
-          <p className="muted">AI turns what people commit to in a meeting into tasks. Connect Fathom and meetings arrive by themselves.</p>
-        </div>
-        {addButton && (
-          <div className="page-header-actions">
+      <PageHeader
+        crumbs={[{ label: 'Meetings' }]}
+        icon="mic"
+        title="Meetings"
+        right={
+          addButton && (
+          <>
             <button type="button" className="btn btn-secondary" onClick={() => setShowFathom(true)} data-tour="fathom">
               <Icon name="mic" size={16} /> Fathom
             </button>
             {addButton}
-          </div>
-        )}
-      </div>
+          </>
+          )
+        }
+        sub={<p className="muted">AI turns what people commit to in a meeting into tasks. Connect Fathom and meetings arrive by themselves.</p>}
+      />
 
       {waiting.length > 0 && <DraftList drafts={waiting} />}
       {showFathom && <FathomModal onClose={() => setShowFathom(false)} />}

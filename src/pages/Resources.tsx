@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import { DueDate, PriorityBadge, ProjectStatusBadge } from '../components/Badges'
 import Icon from '../components/Icon'
+import PageHeader from '../components/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import { api, errorMessage } from '../lib/api'
 import { usePermissions } from '../lib/permissions'
@@ -25,12 +26,17 @@ export default function Resources() {
 
   return (
     <div className="page page-wide">
-      <div className="page-header">
-        <div>
-          <h1>Resources</h1>
-          <p className="muted">{tab === 'workload' ? 'Who is working on what, and who has room for more.' : 'Every project with dates, on one timeline.'}</p>
-        </div>
-        <div className="page-header-actions">
+      <PageHeader
+        crumbs={[{ label: 'Resourcing' }]}
+        icon="barChart"
+        title="Resourcing"
+        active={tab}
+        tabs={[
+            { id: 'workload', label: 'Workload', onClick: () => setParams({}, { replace: true }) },
+            { id: 'timeline', label: 'Timeline', onClick: () => setParams({ tab: 'timeline' }, { replace: true }) },
+          ]}
+        right={
+          <>
           {workspaces.length > 1 && (
             <select className="input input-sm" value={workspaceId ?? ''} onChange={(e) => setPicked(e.target.value)} aria-label="Organization">
               {workspaces.map((w) => (
@@ -40,16 +46,11 @@ export default function Resources() {
               ))}
             </select>
           )}
-          <div className="segmented" role="tablist" aria-label="View">
-            <button type="button" role="tab" aria-selected={tab === 'workload'} className={tab === 'workload' ? 'active' : ''} onClick={() => setParams({}, { replace: true })}>
-              <Icon name="barChart" size={15} /> Workload
-            </button>
-            <button type="button" role="tab" aria-selected={tab === 'timeline'} className={tab === 'timeline' ? 'active' : ''} onClick={() => setParams({ tab: 'timeline' }, { replace: true })}>
-              <Icon name="timeline" size={15} /> Timeline
-            </button>
-          </div>
-        </div>
-      </div>
+        
+          </>
+        }
+        sub={<p className="muted">{tab === 'workload' ? 'Who is working on what, and who has room for more.' : 'Every project with dates, on one timeline.'}</p>}
+      />
       {!workspaceId ? (
         <div className="card">
           <EmptyState icon="users" title="No organization yet" />

@@ -4,6 +4,10 @@ import { ApiError, api, errorMessage, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_
 import { usePermissions } from '../lib/permissions'
 import type { Attachment, Priority, Task, TaskPatch, TaskStatus } from '../lib/types'
 import { useApi } from '../lib/useApi'
+import { rememberTask, workItems } from '../lib/workItems'
+import { TaskFieldsSection } from './ProjectTabs'
+import { TaskTimeSection } from './TimeTracking'
+import { DependenciesSection, FollowersField, ReminderField, SubtasksSection, TaskMoreMenu, TaskTagsField } from './TaskPower'
 import { useApp, useCurrentUser } from '../store/useApp'
 import { formatDue, formatMinutes, formatShortDate, parseEstimate, timeAgo } from '../utils/format'
 import { PRIORITY_LABELS, PRIORITY_ORDER, STATUS_LABELS, STATUS_ORDER } from '../utils/labels'
@@ -36,6 +40,11 @@ export default function TaskPanel() {
 function TaskPanelShell({ taskId }: { taskId: string }) {
   const { closeTask } = useApp()
   const task = useApi(() => api.task(taskId), [taskId], true, { cache: 'task' })
+  const me = useCurrentUser()
+  const loaded = task.data
+  useEffect(() => {
+    if (loaded && loaded.id === taskId) rememberTask(me.id, { id: loaded.id, title: loaded.title, project: loaded.project?.name ?? null, color: loaded.project?.color ?? null })
+  }, [loaded?.id, loaded?.title, taskId, me.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
@@ -62,7 +71,7 @@ function TaskPanelShell({ taskId }: { taskId: string }) {
 }
 
 function TaskPanelContent({ task, onSaved }: { task: Task; onSaved: (task: Task) => void }) {
-  const { closeTask, showToast, invalidate } = useApp()
+  const { closeTask, showToast, invalidate, openTask } = useApp()
   const currentUser = useCurrentUser()
   const navigate = useNavigate()
   const [draft, setDraft] = useState('')
@@ -92,6 +101,8 @@ function TaskPanelContent({ task, onSaved }: { task: Task; onSaved: (task: Task)
     inputRef: commentBox,
     people: (members.data ?? []).filter((m) => m.id !== currentUser.id).map((m) => ({ id: m.id, name: m.name, avatar_color: m.avatar_color, hint: m.role })),
   })
+  // Milestones of the task's project (migration 016; null = not run yet).
+  const milestones = useApi(() => workItems.milestones(task.project_id!), [task.project_id ?? ''], !!task.project_id, { cache: 'milestones' })
   const locked = saving || !canEdit
 
   const save = async (patch: TaskPatch) => {
@@ -215,13 +226,28 @@ function TaskPanelContent({ task, onSaved }: { task: Task; onSaved: (task: Task)
             )}
           </div>
         )}
-        <button type="button" className="icon-btn" onClick={closeTask} aria-label="Close task">
-          <Icon name="x" />
-        </button>
+        <span className="panel-head-actions">
+          <TaskMoreMenu task={task} canEdit={canEdit} onDone={(id) => (id ? openTask(id) : closeTask())} />
+          <button type="button" className="icon-btn" onClick={closeTask} aria-label="Close task">
+            <Icon name="x" />
+          </button>
+        </span>
       </header>
 
       <div className="panel-body">
-        <h2 className="panel-title">{task.title}</h2>
+        {task.parent_task_id && (
+          <button type="button" className="link-btn small parent-link" onClick={() => openTask(task.parent_task_id!)}>
+            <Icon name="chevronLeft" size={13} /> Back to the parent task
+          </button>
+        )}
+        <h2 className="panel-title">
+          {task.is_private && (
+            <span className="private-mark" title="Private: only the assignee, the creator, followers and project managers can see it">
+              <Icon name="lock" size={15} />
+            </span>
+          )}
+          {task.title}
+        </h2>
         {!canEdit && (
           <p className="panel-readonly">
             <Icon name="lock" size={13} /> View only. This task belongs to someone else; an admin or manager can change it. You can still comment.
@@ -334,6 +360,63 @@ function TaskPanelContent({ task, onSaved }: { task: Task; onSaved: (task: Task)
             </select>
           </dd>
 
+          {!isPersonal && !!milestones.data && (milestones.data.length > 0 || task.milestone_id) && (
+            <>
+              <dt>Milestone</dt>
+              <dd>
+                <select
+                  id="tp-milestone"
+                  className="pill-select"
+                  value={task.milestone_id ?? ''}
+                  disabled={locked}
+                  onChange={(e) => void save({ milestone_id: e.target.value || null })}
+                  aria-label="Milestone"
+                >
+                  <option value="">No milestone</option>
+                  {milestones.data
+                    .filter((m) => !m.completed_at || m.id === task.milestone_id)
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.title}
+                        {m.due_date ? ` · ${m.due_date}` : ''}
+                      </option>
+                    ))}
+                </select>
+              </dd>
+            </>
+          )}
+
+          {!isPersonal && (
+            <>
+              <dt>Progress</dt>
+              <dd>
+                <ProgressInput key={`${task.id}:${task.progress}`} value={task.progress} disabled={locked} onSave={(v) => void save({ progress: v })} />
+              </dd>
+
+              <dt>Tags</dt>
+              <dd>
+                <TaskTagsField task={task} canEdit={canEdit} />
+              </dd>
+
+              <dt>Followers</dt>
+              <dd>
+                <FollowersField task={task} canEdit={canEdit} />
+              </dd>
+
+              <dt>Privacy</dt>
+              <dd>
+                <label className="check-row small">
+                  <input type="checkbox" checked={task.is_private} disabled={locked} onChange={(e) => void save({ is_private: e.target.checked })} /> Private task
+                </label>
+              </dd>
+            </>
+          )}
+
+          <dt>Reminder</dt>
+          <dd>
+            <ReminderField task={task} />
+          </dd>
+
           {!isPersonal && (
             <>
               <dt>Assigned by</dt>
@@ -366,6 +449,11 @@ function TaskPanelContent({ task, onSaved }: { task: Task; onSaved: (task: Task)
             )}
           </dd>
         </dl>
+
+        {!isPersonal && <TaskFieldsSection task={task} canEdit={canEdit} />}
+        <SubtasksSection task={task} canEdit={canEdit} />
+        <DependenciesSection task={task} canEdit={canEdit} />
+        <TaskTimeSection task={task} />
 
         <section className="panel-section">
           <h3>Description</h3>
@@ -506,5 +594,17 @@ function EstimateInput({ minutes, disabled, onSave }: { minutes: number | null; 
       aria-invalid={invalid}
       title={invalid ? 'Write it like 2h, 1h 30m or 45m' : 'How long this should take'}
     />
+  )
+}
+
+/** 0–100 slider in steps of 5; saved when you let go. */
+function ProgressInput({ value, disabled, onSave }: { value: number; disabled: boolean; onSave: (v: number) => void }) {
+  const [v, setV] = useState(value)
+  const commit = () => v !== value && onSave(v)
+  return (
+    <span className="progress-input">
+      <input type="range" min={0} max={100} step={5} value={v} disabled={disabled} onChange={(e) => setV(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} aria-label="Progress" />
+      <span className="small strong">{v}%</span>
+    </span>
   )
 }

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import { DueDate, PriorityBadge } from '../components/Badges'
 import Icon from '../components/Icon'
+import PeopleTabs, { type PeopleTab } from '../components/PeopleTabs'
+import PageHeader from '../components/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import { api, errorMessage } from '../lib/api'
 import { ROLE_LABELS, usePermissions } from '../lib/permissions'
@@ -30,13 +32,18 @@ export const formatRange = (a: string, b: string) => (a === b ? fmtDay(a) : `${f
 export default function People() {
   const currentUser = useCurrentUser()
   const { workspaces } = useAuth()
-  const { canManageMembers } = usePermissions()
+  const { canManageMembers, canManageWork } = usePermissions()
   const [picked, setPicked] = useState<string | null>(null)
   const workspaceId = picked ?? workspaces[0]?.id ?? null
   const isAdmin = canManageMembers(workspaceId)
   const [query, setQuery] = useState('')
   const [role, setRole] = useState<'all' | WorkspaceRole>('all')
   const [openId, setOpenId] = useState<string | null>(null)
+  // /people?person=<id> (from Ctrl+K search) opens that person's panel.
+  const [params, setParams] = useSearchParams()
+  const linkedId = params.get('person')
+  const tabParam = params.get('tab')
+  const tab: 'people' | PeopleTab = tabParam === 'roles' || tabParam === 'skills' || tabParam === 'teams' || tabParam === 'statuses' ? tabParam : 'people'
 
   const today = todayISO()
   const weekStart = startOfWeek(today)
@@ -64,21 +71,24 @@ export default function People() {
 
   const offToday = (timeOff.data ?? []).filter((t) => t.start_date <= today && today <= t.end_date)
   const overloaded = rows.filter((r) => r.week && loadLevel(r.week.planned, r.week.capacity) === 'over').length
-  const open = rows.find((r) => r.member.id === openId) ?? null
+  const shownId = openId ?? linkedId
+  const open = rows.find((r) => r.member.id === shownId) ?? null
   const needs013 = load.error && /013/.test(load.error)
 
   return (
     <div className="page">
-      <div className="page-header">
-        <div>
-          <h1>People</h1>
-          <p className="muted">
-            {members.data
-              ? `${rows.length} ${rows.length === 1 ? 'person' : 'people'}${offToday.length ? ` · ${offToday.length} off today` : ''}${overloaded ? ` · ${overloaded} overloaded this week` : ''}`
-              : 'Loading people…'}
-          </p>
-        </div>
-        <div className="page-header-actions">
+      <PageHeader
+        crumbs={[{ label: 'People' }]}
+        icon="users"
+        title="People"
+        tabs={(['people', 'roles', 'skills', 'teams', 'statuses'] as const).map((t) => ({
+          id: t,
+          label: t === 'people' ? 'People' : t[0].toUpperCase() + t.slice(1),
+          onClick: () => setParams(t === 'people' ? {} : { tab: t }, { replace: true }),
+        }))}
+        active={tab}
+        right={
+          <>
           {workspaces.length > 1 && (
             <select className="input input-sm" value={workspaceId ?? ''} onChange={(e) => setPicked(e.target.value)} aria-label="Organization">
               {workspaces.map((w) => (
@@ -88,17 +98,29 @@ export default function People() {
               ))}
             </select>
           )}
-          <Link to="/resources" className="btn btn-secondary">
-            <Icon name="barChart" size={16} /> Workload
-          </Link>
           {isAdmin && (
             <Link to="/admin?tab=invites" className="btn btn-primary">
               <Icon name="plus" size={16} /> Invite people
             </Link>
           )}
-        </div>
-      </div>
+        
+          </>
+        }
+        sub={<p className="muted">{members.data
+              ? `${rows.length} ${rows.length === 1 ? 'person' : 'people'}${offToday.length ? ` · ${offToday.length} off today` : ''}${overloaded ? ` · ${overloaded} overloaded this week` : ''}`
+              : 'Loading people…'}</p>}
+      />
 
+      {tab !== 'people' ? (
+        workspaceId && members.data ? (
+          <PeopleTabs tab={tab} workspaceId={workspaceId} members={members.data} manager={canManageWork(workspaceId)} />
+        ) : (
+          <div className="card">
+            <LoadingState label="Loading people…" />
+          </div>
+        )
+      ) : (
+      <>
       {needs013 && <p className="form-info">{load.error} Until then, capacity, time off and workload are hidden.</p>}
 
       <div className="plan-toolbar">
@@ -192,13 +214,18 @@ export default function People() {
           projects={(projects.data ?? []).filter((p) => p.workspace_id === workspaceId && p.members.some((u) => u.id === open.member.id))}
           timeOff={(timeOff.data ?? []).filter((t) => t.user_id === open.member.id)}
           has013={!needs013}
-          onClose={() => setOpenId(null)}
+          onClose={() => {
+            setOpenId(null)
+            if (linkedId) setParams({}, { replace: true })
+          }}
           onChanged={() => {
             members.reload()
             load.reload()
             timeOff.reload()
           }}
         />
+      )}
+      </>
       )}
     </div>
   )
