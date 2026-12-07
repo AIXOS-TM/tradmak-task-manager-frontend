@@ -45,6 +45,8 @@ export interface ProjectTemplate {
   color: string
   payload: TemplatePayload
   builtIn?: boolean
+  /** Starter templates only: the industry or kind of work it is for, e.g. "Beauty & Spa". */
+  category?: string
 }
 
 export function templateStats(p: TemplatePayload) {
@@ -131,6 +133,7 @@ export const BUILT_IN_TEMPLATES: ProjectTemplate[] = [
     workspace_id: null,
     builtIn: true,
     name: 'Website launch',
+    category: 'Web & digital',
     description: 'From kick-off to go-live: content, design, build, testing and launch.',
     color: '#4f46e5',
     payload: {
@@ -156,6 +159,7 @@ export const BUILT_IN_TEMPLATES: ProjectTemplate[] = [
     workspace_id: null,
     builtIn: true,
     name: 'Client onboarding',
+    category: 'Client work',
     description: 'Welcome a new client: contract, setup, kick-off and the first 30 days.',
     color: '#059669',
     payload: {
@@ -179,6 +183,7 @@ export const BUILT_IN_TEMPLATES: ProjectTemplate[] = [
     workspace_id: null,
     builtIn: true,
     name: 'Marketing campaign',
+    category: 'Marketing',
     description: 'Plan, create, launch and report on a campaign across channels.',
     color: '#d97706',
     payload: {
@@ -205,6 +210,7 @@ export const BUILT_IN_TEMPLATES: ProjectTemplate[] = [
     workspace_id: null,
     builtIn: true,
     name: 'Office move',
+    category: 'Operations',
     description: 'Move the team to a new office without losing a working day.',
     color: '#0891b2',
     payload: {
@@ -220,7 +226,106 @@ export const BUILT_IN_TEMPLATES: ProjectTemplate[] = [
       ],
     },
   },
+  {
+    id: 'builtin-salon-liquid-art',
+    workspace_id: null,
+    builtIn: true,
+    name: 'Salon digital growth (Liquid Art)',
+    category: 'Beauty & Spa',
+    description: 'A liquid-art themed brand for a salon or spa: website and bookings, online shop, a promotion campaign, social media and blogs.',
+    color: '#be185d',
+    payload: {
+      roles: ['Project lead', 'Brand designer', 'Web developer', 'E-commerce manager', 'Content writer', 'Social media manager', 'Ads specialist'],
+      milestones: [
+        { key: 'brand', title: 'Liquid art brand kit approved', due_offset: 10 },
+        { key: 'site', title: 'Website and bookings live', due_offset: 30 },
+        { key: 'shop', title: 'Online shop live', due_offset: 40 },
+        { key: 'campaign', title: 'Promotion campaign live', due_offset: 45 },
+        { key: 'report', title: '30-day growth report', due_offset: 75 },
+      ],
+      lists: [
+        {
+          name: 'Brand & liquid art theme',
+          tasks: [
+            t('Kick-off with the salon: services, prices, audience', 'Project lead', 0, 2, { priority: 'high' }),
+            t('Liquid art moodboard: colours, textures, flowing shapes', 'Brand designer', 1, 5, { milestone: 'brand' }),
+            t('Brand kit: logo, palette, fonts, liquid art backgrounds', 'Brand designer', 4, 10, { milestone: 'brand', priority: 'high' }),
+            t('Photo and video shoot: services, interior, team', 'Brand designer', 6, 12),
+            t('Templates for posts, stories, price menu and flyers', 'Brand designer', 9, 14),
+          ],
+        },
+        {
+          name: 'Digital presence',
+          tasks: [
+            t('Google Business Profile: hours, services, photos', 'Project lead', 2, 6, { priority: 'high' }),
+            t('Website pages: home, services and prices, gallery, team, contact', 'Web developer', 10, 26, { milestone: 'site', priority: 'high' }),
+            t('Online booking and WhatsApp button', 'Web developer', 18, 28, { milestone: 'site' }),
+            t('Local SEO: maps, "salon near me" keywords, directories', 'Content writer', 22, 30, { milestone: 'site' }),
+            t('Launch the website and check it on phones', 'Web developer', 29, 30, { milestone: 'site', priority: 'urgent' }),
+          ],
+        },
+        {
+          name: 'E-commerce',
+          tasks: [
+            t('Product list: hair care, skin care, tools, gift cards', 'E-commerce manager', 12, 18),
+            t('Product photos on liquid art backdrops', 'Brand designer', 16, 24),
+            t('Online shop with payments and delivery', 'Web developer', 24, 38, { milestone: 'shop', priority: 'high' }),
+            t('Gift vouchers and service packages for sale online', 'E-commerce manager', 30, 38, { milestone: 'shop' }),
+            t('Delivery, returns and privacy pages', 'Content writer', 32, 38),
+            t('Test orders and open the shop', 'E-commerce manager', 39, 40, { milestone: 'shop', priority: 'urgent' }),
+          ],
+        },
+        {
+          name: 'Promotion campaign',
+          tasks: [
+            t('Campaign brief and offer (opening, bridal, seasonal)', 'Project lead', 25, 28, { priority: 'high' }),
+            t('Ad visuals and short videos in the liquid art style', 'Brand designer', 28, 36),
+            t('Set up Meta and Google ads with tracking', 'Ads specialist', 34, 42),
+            t('Beauty influencer and blogger collaborations', 'Social media manager', 30, 44),
+            t('Campaign goes live', 'Ads specialist', 45, 45, { milestone: 'campaign', priority: 'urgent' }),
+            t('Week 1 check: pause weak ads, boost strong ones', 'Ads specialist', 50, 52),
+          ],
+        },
+        {
+          name: 'Social & blogs',
+          tasks: [
+            t('30-day content calendar', 'Social media manager', 10, 16),
+            t('Reels: before and after transformations', 'Social media manager', 16, 45),
+            t('Blog: hair care tips for the season', 'Content writer', 20, 28),
+            t('Blog: skin care routine from our experts', 'Content writer', 28, 36),
+            t('Blog: liquid art behind the brand', 'Content writer', 36, 44),
+            t('Share customer reviews and testimonials', 'Social media manager', 30, 60),
+          ],
+        },
+        {
+          name: 'Client experience & other',
+          tasks: [
+            t('Loyalty points and refer-a-friend offer', 'Project lead', 35, 45),
+            t('Ask for a Google review after each visit (WhatsApp/SMS)', 'Project lead', 30, 35),
+            t('Train the front desk on online bookings and orders', 'Project lead', 28, 32),
+            t('30-day growth report: bookings, sales, followers, reviews', 'Project lead', 70, 75, { milestone: 'report', priority: 'high' }),
+          ],
+        },
+      ],
+      fields: [
+        { name: 'Channel', kind: 'select', options: ['Website', 'Instagram', 'Facebook', 'TikTok', 'Google', 'WhatsApp', 'Blog'] },
+        { name: 'Service', kind: 'select', options: ['Hair', 'Skin', 'Nails', 'Spa & massage', 'Bridal', 'Products'] },
+        { name: 'Client approval', kind: 'select', options: ['Waiting', 'Approved', 'Changes asked'] },
+      ],
+      automations: [{ name: 'Tell the project lead when something is done', trigger_kind: 'status_changed', trigger_value: 'done', action_kind: 'notify', action_value: 'role:Project lead' }],
+    },
+  },
 ]
+
+/** Starter templates grouped by category, in a stable order. */
+export function templatesByCategory(list: ProjectTemplate[]): { category: string; items: ProjectTemplate[] }[] {
+  const groups = new Map<string, ProjectTemplate[]>()
+  for (const tp of list) {
+    const c = tp.category ?? 'Other'
+    groups.set(c, [...(groups.get(c) ?? []), tp])
+  }
+  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([category, items]) => ({ category, items }))
+}
 
 // ---------------------------------------------------------------------------
 // Task templates

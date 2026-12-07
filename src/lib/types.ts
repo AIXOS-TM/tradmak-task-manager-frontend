@@ -141,6 +141,12 @@ export interface Task {
   due_date: string | null
   /** Expected effort in minutes (migration 013). */
   estimate_minutes: number | null
+  /** 0–100 (migration 019). */
+  progress: number
+  /** Only the assignee, creator, followers and project managers see it (migration 019). */
+  is_private: boolean
+  /** Set on subtasks (migration 019 makes them usable). */
+  parent_task_id: string | null
   position: number
   created_at: string
   updated_at: string
@@ -236,7 +242,7 @@ export interface DashboardSummary {
 }
 
 export type TaskPatch = Partial<
-  Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'due_date' | 'start_date' | 'estimate_minutes' | 'assignee_id' | 'list_id' | 'position' | 'milestone_id'>
+  Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'due_date' | 'start_date' | 'estimate_minutes' | 'assignee_id' | 'list_id' | 'position' | 'milestone_id' | 'progress' | 'is_private'>
 >
 
 /** A big checkpoint in a project (migration 016). Progress comes from the tasks linked to it. */

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Avatar, { AvatarStack } from '../components/Avatar'
 import { ProjectStatusBadge } from '../components/Badges'
 import Icon from '../components/Icon'
+import PageHeader from '../components/PageHeader'
 import StarButton from '../components/StarButton'
 import { UseTemplateModal } from '../components/Templates'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
@@ -12,30 +13,65 @@ import { usePermissions } from '../lib/permissions'
 import type { Project, ProjectStatus } from '../lib/types'
 import { useStars } from '../lib/useStars'
 import { useApi } from '../lib/useApi'
-import { useApp } from '../store/useApp'
-import { formatDue } from '../utils/format'
+import { useApp, useCurrentUser } from '../store/useApp'
+import { formatDue, todayISO } from '../utils/format'
 import { PROJECT_STATUS_LABELS } from '../utils/labels'
 import '../styles/projects.css'
 import '../styles/work-items.css'
 
-type Filter = 'all' | 'starred' | ProjectStatus
-const FILTERS: Filter[] = ['all', 'starred', 'on_track', 'at_risk', 'on_hold', 'completed']
+// Teamwork-style status filter (Active, Current, Late, Upcoming, Completed) plus health and starred.
+type Filter = 'active' | 'current' | 'late' | 'upcoming' | 'completed' | 'all' | 'starred' | ProjectStatus
+const FILTERS: Filter[] = ['active', 'current', 'late', 'upcoming', 'completed', 'all', 'starred', 'on_track', 'at_risk', 'on_hold']
+const FILTER_LABEL: Record<string, string> = { active: 'Active', current: 'Current', late: 'Late', upcoming: 'Upcoming', completed: 'Completed', all: 'All projects', starred: 'Starred' }
+function matches(p: Project, f: Filter, starred: string[], today: string) {
+  const done = p.status === 'completed'
+  switch (f) {
+    case 'all':
+      return true
+    case 'starred':
+      return starred.includes(p.id)
+    case 'active':
+      return !done
+    case 'current':
+      return !done && (!p.start_date || p.start_date <= today) && (!p.due_date || p.due_date >= today)
+    case 'late':
+      return !done && !!p.due_date && p.due_date < today
+    case 'upcoming':
+      return !done && !!p.start_date && p.start_date > today
+    case 'completed':
+      return done
+    default:
+      return p.status === f
+  }
+}
 type Layout = 'cards' | 'table'
 type Grouping = 'none' | 'client' | 'status'
 const LAYOUT_KEY = 'tt-projects-layout'
 
 function readLayout(): Layout {
   try {
-    return localStorage.getItem(LAYOUT_KEY) === 'table' ? 'table' : 'cards'
+    // Table is the default, like Teamwork; Cards when you picked them.
+    return localStorage.getItem(LAYOUT_KEY) === 'cards' ? 'cards' : 'table'
   } catch {
-    return 'cards'
+    return 'table'
   }
 }
 
 export default function Projects() {
   const projects = useApi(() => api.projects(), [], true, { cache: 'projects', persist: true })
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState<Filter>('active')
+  const [onlyMine, setOnlyMine] = useState(false)
+  const me = useCurrentUser()
+  const today = todayISO()
   const [showNew, setShowNew] = useState(false)
+  // /projects?new=1 (from the Jump-to drawer's + button) opens the New project form.
+  const [search, setSearch] = useSearchParams()
+  useEffect(() => {
+    if (search.get('new') === '1') {
+      setShowNew(true)
+      setSearch({}, { replace: true })
+    }
+  }, [search, setSearch])
   const [showTemplates, setShowTemplates] = useState(false)
   const [layout, setLayoutState] = useState<Layout>(readLayout)
   const [q, setQ] = useState('')
@@ -56,25 +92,21 @@ export default function Projects() {
   const starredIds = stars.data ?? []
   const s = q.trim().toLowerCase()
   const visible = all
-    .filter((p) => (filter === 'all' ? true : filter === 'starred' ? starredIds.includes(p.id) : p.status === filter))
+    .filter((p) => matches(p, filter, starredIds, today))
+    .filter((p) => !onlyMine || p.owner_id === me.id || p.members.some((m) => m.id === me.id))
     .filter((p) => !s || p.name.toLowerCase().includes(s) || (p.client?.name.toLowerCase().includes(s) ?? false) || (p.owner?.name.toLowerCase().includes(s) ?? false))
   const totalTasks = all.reduce((n, p) => n + p.task_count, 0)
 
   return (
     <div className="page">
-      <div className="page-header">
-        <div>
-          <h1>Projects</h1>
-          <p className="muted">{projects.data ? `${all.length} projects · ${totalTasks} tasks in total` : 'Loading projects…'}</p>
-        </div>
-        <div className="page-header-actions">
-          <div className="segmented" role="tablist" aria-label="Filter projects">
-            {FILTERS.map((f) => (
-              <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'active' : ''} onClick={() => setFilter(f)}>
-                {f === 'all' ? 'All' : f === 'starred' ? 'Starred' : PROJECT_STATUS_LABELS[f]}
-              </button>
-            ))}
-          </div>
+      <PageHeader
+        crumbs={[{ label: 'Projects' }]}
+        icon="folder"
+        title="Projects"
+        tabs={[{ id: 'list', label: 'List' }, { id: 'templates', label: 'Templates', to: '/templates' }]}
+        active="list"
+        right={
+          <>
           {canCreate && (
             <button type="button" className="btn btn-secondary" onClick={() => setShowTemplates(true)}>
               <Icon name="layers" size={16} /> From a template
@@ -85,10 +117,32 @@ export default function Projects() {
               <Icon name="plus" size={16} /> New project
             </button>
           )}
-        </div>
-      </div>
+        
+          </>
+        }
+        sub={<p className="muted">{projects.data ? `${all.length} projects · ${totalTasks} tasks in total` : 'Loading projects…'}</p>}
+      />
 
       <div className="projects-toolbar">
+        <span className="muted small projects-count">{projects.data ? `${visible.length} ${FILTER_LABEL[filter]?.toLowerCase() ?? PROJECT_STATUS_LABELS[filter as ProjectStatus].toLowerCase()}` : ''}</span>
+        <label className="pill-select">
+          <Icon name="filter" size={15} />
+          <select value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="Filter projects">
+            {FILTERS.map((f) => (
+              <option key={f} value={f}>
+                {(FILTER_LABEL[f] ?? `Health: ${PROJECT_STATUS_LABELS[f as ProjectStatus]}`) + (projects.data ? ` (${all.filter((p) => matches(p, f, starredIds, today)).length})` : '')}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="seg-pill" role="group" aria-label="Whose projects">
+          <button type="button" className={!onlyMine ? 'on' : ''} onClick={() => setOnlyMine(false)}>
+            All
+          </button>
+          <button type="button" className={onlyMine ? 'on' : ''} onClick={() => setOnlyMine(true)}>
+            Mine
+          </button>
+        </div>
         <label className="table-search">
           <Icon name="search" size={15} />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search projects, clients, owners…" aria-label="Search projects" />

@@ -122,6 +122,10 @@ export interface TaskRow {
   /** Added in migration 013. */
   start_date?: string | null
   estimate_minutes?: number | null
+  /** Added in migration 019. */
+  progress?: number
+  is_private?: boolean
+  parent_task_id?: string | null
   priority: Priority
   status: DbTaskStatus
   position: number
@@ -250,6 +254,9 @@ export function toTask(r: TaskRow, workspaceId: string | null): TaskBase {
     start_date: r.start_date ?? null,
     due_date: r.due_date,
     estimate_minutes: r.estimate_minutes ?? null,
+    progress: r.progress ?? 0,
+    is_private: r.is_private ?? false,
+    parent_task_id: r.parent_task_id ?? null,
     position: r.position,
     created_at: r.created_at,
     updated_at: r.updated_at,

@@ -124,14 +124,20 @@ export default function ProjectDetail() {
 
   return (
     <div className="page">
-      <Link to="/projects" className="back-link">
-        <Icon name="chevronLeft" size={16} /> All projects
-      </Link>
+      <nav className="crumbs small" aria-label="Breadcrumb">
+        <Link to="/home">
+          <Icon name="home" size={13} /> Home
+        </Link>
+        <Icon name="chevronRight" size={12} />
+        <Link to="/projects">Projects</Link>
+        <Icon name="chevronRight" size={12} />
+        <span aria-current="page">{p.name}</span>
+      </nav>
 
-      <div className="card project-hero">
+      <div className="project-hero flat">
         <div className="project-hero-main">
-          <span className="project-icon lg" style={{ background: `${p.color}1a`, color: p.color }}>
-            <Icon name="folder" size={24} />
+          <span className="project-icon lg round" style={{ background: p.color, color: '#fff' }}>
+            <Icon name="folder" size={18} />
           </span>
           <div>
             <div className="project-hero-title">
@@ -144,7 +150,7 @@ export default function ProjectDetail() {
                 </button>
               )}
             </div>
-            <p className="muted">{p.description || 'No description.'}</p>
+            {p.description && <p className="muted">{p.description}</p>}
           </div>
         </div>
         <div className="project-hero-stats">
@@ -370,7 +376,9 @@ function ListView({ lists, tasks }: { lists: TaskList[]; tasks: Task[] }) {
   )
 }
 
-function BoardView({ project, tasks }: { project: Project; tasks: ApiState<Task[]> }) {
+/** Status columns with drag & drop. Without a project (Tasks → Board) it shows each card's project
+ *  and leaves out the per-column "Add task" form. */
+export function BoardView({ project, tasks }: { project: Project | null; tasks: ApiState<Task[]> }) {
   const { openTask, showToast, invalidate } = useApp()
   const currentUser = useCurrentUser()
   const { canEditTask } = usePermissions()
@@ -411,7 +419,7 @@ function BoardView({ project, tasks }: { project: Project; tasks: ApiState<Task[
   const submitNew = async (e: FormEvent, status: TaskStatus) => {
     e.preventDefault()
     const title = newTitle.trim()
-    if (!title || creating) return
+    if (!title || creating || !project) return
     setCreating(true)
     try {
       await api.createTask({ title, project_id: project.id, status, assignee_id: currentUser.id })
@@ -470,7 +478,7 @@ function BoardView({ project, tasks }: { project: Project; tasks: ApiState<Task[
                   onKeyDown={(e) => e.key === 'Enter' && openTask(t.id)}
                 >
                   <div className="board-card-top">
-                    <span className="list-tag">{t.list?.name ?? 'No list'}</span>
+                    <span className="list-tag">{project ? (t.list?.name ?? 'No list') : (t.project?.name ?? 'No project')}</span>
                     <PriorityBadge priority={t.priority} />
                   </div>
                   <h3>{t.title}</h3>
@@ -516,7 +524,7 @@ function BoardView({ project, tasks }: { project: Project; tasks: ApiState<Task[
                   </button>
                 </div>
               </form>
-            ) : (
+            ) : project && (
               <button
                 type="button"
                 className="board-add"

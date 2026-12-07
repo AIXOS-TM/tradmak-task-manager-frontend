@@ -877,7 +877,8 @@ export const api = {
 
   /** A project's tasks, ordered for the board (status, then position). */
   async projectTasks(projectId: string): Promise<Task[]> {
-    const rows = check<TaskRow[]>(await client().from('tasks').select('*').eq('project_id', projectId), 'load project tasks')
+    // Subtasks show inside their parent task, not as cards of their own.
+    const rows = check<TaskRow[]>(await client().from('tasks').select('*').eq('project_id', projectId), 'load project tasks').filter((r) => !r.parent_task_id)
     const order: Record<TaskStatus, number> = { todo: 0, in_progress: 1, done: 2 }
     return (await hydrateTasks(rows)).sort((a, b) => order[a.status] - order[b.status] || a.position - b.position)
   },
@@ -896,6 +897,8 @@ export const api = {
     estimate_minutes?: number | null
     priority?: Priority
     status?: TaskStatus
+    /** Makes it a subtask of this task (migration 019). */
+    parent_task_id?: string
   }): Promise<Task> {
     const uid = await me()
     const project = await getProject(body.project_id)
@@ -929,6 +932,7 @@ export const api = {
       // Only sent when set, so creating tasks keeps working before migration 013.
       ...(body.start_date ? { start_date: body.start_date } : {}),
       ...(body.estimate_minutes ? { estimate_minutes: body.estimate_minutes } : {}),
+      ...(body.parent_task_id ? { parent_task_id: body.parent_task_id } : {}),
     })
   },
 

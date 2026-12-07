@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import { DueDate, StatusBadge } from '../components/Badges'
 import Icon, { type IconName } from '../components/Icon'
+import PageHeader from '../components/PageHeader'
 import { LoadingState } from '../components/States'
 import { api } from '../lib/api'
 import { extras, formatHours, localDate } from '../lib/extras'
@@ -39,27 +40,87 @@ function readLayout(uid: string): { order: WidgetId[]; hidden: WidgetId[] } {
   }
 }
 
+// Several dashboards (tabs), each with its own widgets. Kept per user in this browser.
+type Board = { id: string; name: string; order: WidgetId[]; hidden: WidgetId[] }
+type Boards = { boards: Board[]; active: string }
+const boardsKey = (uid: string) => `tt-home-boards:${uid}`
+function readBoards(uid: string): Boards {
+  try {
+    const v = JSON.parse(localStorage.getItem(boardsKey(uid)) ?? 'null') as Boards | null
+    if (v?.boards?.length) {
+      const boards = v.boards.map((b) => {
+        const order = (b.order ?? []).filter((w) => w in WIDGETS)
+        return { id: b.id, name: b.name || 'Dashboard', order: [...order, ...DEFAULT.filter((w) => !order.includes(w))], hidden: (b.hidden ?? []).filter((w) => w in WIDGETS) }
+      })
+      return { boards, active: boards.some((b) => b.id === v.active) ? v.active : boards[0].id }
+    }
+  } catch {
+    // fall through to the old single layout
+  }
+  return { boards: [{ id: 'overview', name: 'Overview', ...readLayout(uid) }], active: 'overview' }
+}
+
 /** /home — a dashboard of widgets you can show, hide and reorder. */
 export default function Home() {
   const user = useCurrentUser()
   const { projectWorkspaces } = usePermissions()
   const manager = projectWorkspaces.length > 0
-  const [layout, setLayoutState] = useState(() => readLayout(user.id))
+  const [state, setState] = useState(() => readBoards(user.id))
   const [editing, setEditing] = useState(false)
-  const setLayout = (l: typeof layout) => {
-    setLayoutState(l)
+  const [boardMenu, setBoardMenu] = useState(false)
+  const [widgetMenu, setWidgetMenu] = useState<WidgetId | null>(null)
+  const menus = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!boardMenu && !widgetMenu) return
+    const onDown = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest('.pop-anchor')) {
+        setBoardMenu(false)
+        setWidgetMenu(null)
+      }
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [boardMenu, widgetMenu])
+  const save = (next: Boards) => {
+    setState(next)
     try {
-      localStorage.setItem(`tt-home:${user.id}`, JSON.stringify(l))
+      localStorage.setItem(boardsKey(user.id), JSON.stringify(next))
     } catch {
       // not remembered
     }
+  }
+  const board = state.boards.find((b) => b.id === state.active) ?? state.boards[0]
+  const layout = { order: board.order, hidden: board.hidden }
+  const setLayout = (l: { order: WidgetId[]; hidden: WidgetId[] }) => save({ ...state, boards: state.boards.map((b) => (b.id === board.id ? { ...b, ...l } : b)) })
+  const addBoard = () => {
+    const id = `d${Date.now().toString(36)}`
+    save({ boards: [...state.boards, { id, name: `Dashboard ${state.boards.length + 1}`, order: DEFAULT, hidden: DEFAULT }], active: id })
+    setEditing(true)
+  }
+  const renameBoard = () => {
+    setBoardMenu(false)
+    const name = window.prompt('Dashboard name', board.name)?.trim()
+    if (name) save({ ...state, boards: state.boards.map((b) => (b.id === board.id ? { ...b, name } : b)) })
+  }
+  const duplicateBoard = () => {
+    setBoardMenu(false)
+    const id = `d${Date.now().toString(36)}`
+    save({ boards: [...state.boards, { ...board, id, name: `${board.name} copy` }], active: id })
+  }
+  const deleteBoard = () => {
+    setBoardMenu(false)
+    if (state.boards.length < 2 || !window.confirm(`Delete the dashboard "${board.name}"?`)) return
+    const boards = state.boards.filter((b) => b.id !== board.id)
+    save({ boards, active: boards[0].id })
   }
   const available = layout.order.filter((w) => !WIDGETS[w].manager || manager)
   const shown = available.filter((w) => !layout.hidden.includes(w))
   const move = (w: WidgetId, dir: -1 | 1) => {
     const o = [...layout.order]
     const i = o.indexOf(w)
-    const j = i + dir
+    // Swap with the nearest visible widget, so the move is always visible on the page.
+    let j = i + dir
+    while (j >= 0 && j < o.length && layout.hidden.includes(o[j]) && !editing) j += dir
     if (j < 0 || j >= o.length) return
     ;[o[i], o[j]] = [o[j], o[i]]
     setLayout({ ...layout, order: o })
@@ -68,21 +129,49 @@ export default function Home() {
 
   return (
     <div className="page page-wide">
-      <div className="page-header">
-        <div>
-          <p className="eyebrow">{formatLongDate(todayISO())}</p>
-          <h1>Home</h1>
-        </div>
-        <div className="page-header-actions">
-          <button type="button" className={`btn ${editing ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
-            <Icon name={editing ? 'check' : 'settings'} size={15} /> {editing ? 'Done' : 'Customize'}
+      <PageHeader
+        crumbs={null}
+        eyebrow={formatLongDate(todayISO())}
+        title={`Good ${greeting()}, ${user.name.split(' ')[0]}`}
+        tabs={[
+          ...state.boards.map((b) => ({ id: b.id, label: b.name, onClick: () => save({ ...state, active: b.id }) })),
+          { id: '__add', label: <Icon name="plus" size={16} />, onClick: addBoard },
+        ]}
+        active={board.id}
+        right={
+          <>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
+            <Icon name={editing ? 'check' : 'plus'} size={15} /> {editing ? 'Done' : 'Add widget'}
           </button>
-        </div>
-      </div>
+          <div className="pop-anchor" ref={menus}>
+            <button type="button" className="icon-btn" aria-label="Dashboard options" aria-expanded={boardMenu} onClick={() => setBoardMenu((m) => !m)}>
+              <Icon name="more" size={18} />
+            </button>
+            {boardMenu && (
+              <div className="dropdown pop-right" role="menu">
+                <button type="button" role="menuitem" className="dropdown-item" onClick={renameBoard}>
+                  <Icon name="edit" size={15} /> Rename dashboard
+                </button>
+                <button type="button" role="menuitem" className="dropdown-item" onClick={duplicateBoard}>
+                  <Icon name="layers" size={15} /> Duplicate dashboard
+                </button>
+                <button type="button" role="menuitem" className="dropdown-item" onClick={() => { setBoardMenu(false); setLayout({ order: DEFAULT, hidden: [] }) }}>
+                  <Icon name="sparkles" size={15} /> Reset widgets
+                </button>
+                <button type="button" role="menuitem" className="dropdown-item text-danger" disabled={state.boards.length < 2} onClick={deleteBoard}>
+                  <Icon name="trash" size={15} /> Delete dashboard
+                </button>
+              </div>
+            )}
+          </div>
+        
+          </>
+        }
+      />
 
       {editing && (
         <div className="card home-editor">
-          <p className="muted small">Choose which widgets to show and in what order.</p>
+          <p className="muted small">Widgets on “{board.name}”: tick to show, arrows to reorder.</p>
           <ul>
             {available.map((w, i) => (
               <li key={w}>
@@ -114,6 +203,24 @@ export default function Home() {
               <h3 id={`w-${w}`}>
                 <Icon name={WIDGETS[w].icon} size={15} /> {WIDGETS[w].title}
               </h3>
+              <div className="pop-anchor widget-menu">
+                <button type="button" className="icon-btn" aria-label={`${WIDGETS[w].title} options`} aria-expanded={widgetMenu === w} onClick={() => setWidgetMenu((m) => (m === w ? null : w))}>
+                  <Icon name="more" size={16} />
+                </button>
+                {widgetMenu === w && (
+                  <div className="dropdown pop-right" role="menu">
+                    <button type="button" role="menuitem" className="dropdown-item" disabled={shown.indexOf(w) === 0} onClick={() => { setWidgetMenu(null); move(w, -1) }}>
+                      <Icon name="chevronLeft" size={15} /> Move earlier
+                    </button>
+                    <button type="button" role="menuitem" className="dropdown-item" disabled={shown.indexOf(w) === shown.length - 1} onClick={() => { setWidgetMenu(null); move(w, 1) }}>
+                      <Icon name="chevronRight" size={15} /> Move later
+                    </button>
+                    <button type="button" role="menuitem" className="dropdown-item" onClick={() => { setWidgetMenu(null); toggle(w) }}>
+                      <Icon name="x" size={15} /> Remove widget
+                    </button>
+                  </div>
+                )}
+              </div>
             </header>
             {w === 'tasks' && <TasksWidget />}
             {w === 'inbox' && <InboxWidget />}
@@ -124,7 +231,18 @@ export default function Home() {
             {w === 'review' && <ReviewWidget />}
           </section>
         ))}
-        {shown.length === 0 && <p className="muted">All widgets are hidden. Click “Customize” to show some.</p>}
+        {shown.length === 0 && !editing && (
+          <div className="card home-empty">
+            <span className="notif-empty-art">
+              <Icon name="board" size={34} />
+            </span>
+            <strong>This dashboard is empty</strong>
+            <span className="muted small">Add widgets to see your work at a glance.</span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditing(true)}>
+              <Icon name="plus" size={15} /> Add widget
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -331,4 +449,9 @@ function ReviewWidget() {
       ))}
     </ul>
   )
+}
+
+function greeting() {
+  const h = new Date().getHours()
+  return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'
 }

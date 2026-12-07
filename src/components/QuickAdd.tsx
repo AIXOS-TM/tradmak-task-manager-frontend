@@ -37,20 +37,41 @@ export default function QuickAdd({ onNavigate }: { onNavigate?: () => void }) {
     }
   }, [open])
 
-  const items: { id: string; icon: IconName; label: string; hint: string; run: () => void; show: boolean }[] = [
-    { id: 'task', icon: 'tasks', label: 'Task', hint: 'In a project, for you or a teammate', run: () => setKind('task'), show: true },
-    { id: 'personal', icon: 'lock', label: 'Personal to-do', hint: 'Only you can see it', run: () => setKind('personal'), show: true },
-    { id: 'time', icon: 'clock', label: 'Log time', hint: 'Hours you worked on something', run: () => setKind('time'), show: true },
-    { id: 'milestone', icon: 'flag', label: 'Milestone', hint: 'A big checkpoint in a project', run: () => setKind('milestone'), show: manager },
-    { id: 'project', icon: 'folder', label: 'Project', hint: 'Start something new with your team', run: () => setKind('project'), show: manager },
-    { id: 'meeting', icon: 'mic', label: 'Meeting', hint: 'Turn a transcript into tasks', run: () => navigate('/meetings/new'), show: manager },
-    { id: 'message', icon: 'message', label: 'Message', hint: 'Write to your team in Chat', run: () => navigate('/chat'), show: true },
+  const items: { id: string; icon: IconName; label: string; hint: string; key: string; run: () => void; show: boolean }[] = [
+    { id: 'task', icon: 'tasks', label: 'Task', hint: 'In a project, for you or a teammate', key: 'T', run: () => setKind('task'), show: true },
+    { id: 'personal', icon: 'lock', label: 'Personal to-do', hint: 'Only you can see it', key: 'D', run: () => setKind('personal'), show: true },
+    { id: 'time', icon: 'clock', label: 'Log time', hint: 'Hours you worked on something', key: 'L', run: () => setKind('time'), show: true },
+    { id: 'milestone', icon: 'flag', label: 'Milestone', hint: 'A big checkpoint in a project', key: 'M', run: () => setKind('milestone'), show: manager },
+    { id: 'project', icon: 'folder', label: 'Project', hint: 'Start something new with your team', key: 'P', run: () => setKind('project'), show: manager },
+    { id: 'meeting', icon: 'mic', label: 'Meeting', hint: 'Turn a transcript into tasks', key: 'E', run: () => navigate('/meetings/new'), show: manager },
+    { id: 'message', icon: 'message', label: 'Message', hint: 'Write to your team in Chat', key: 'N', run: () => navigate('/chat'), show: true },
   ]
+  const pick = (i: (typeof items)[number]) => {
+    setOpen(false)
+    if (i.id === 'meeting' || i.id === 'message') onNavigate?.()
+    i.run()
+  }
+  // While the menu is open, its letter keys pick an item (T, D, L, M, P, E, N), like Teamwork.
+  const pickRef = useRef(pick)
+  pickRef.current = pick
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const hit = items.find((i) => i.show && i.key === e.key.toUpperCase())
+      if (hit) {
+        e.preventDefault()
+        pickRef.current(hit)
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, manager]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="quick-add" ref={ref}>
       <button type="button" className="btn btn-primary quick-add-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" data-tour="quick-add">
-        <Icon name="plus" size={16} /> Quick add
+        <Icon name="plus" size={16} /> <span className="quick-label">Quick add</span>
       </button>
       {open && (
         <div className="dropdown quick-add-menu" role="menu">
@@ -62,17 +83,14 @@ export default function QuickAdd({ onNavigate }: { onNavigate?: () => void }) {
                 type="button"
                 role="menuitem"
                 className="dropdown-item"
-                onClick={() => {
-                  setOpen(false)
-                  if (i.id === 'meeting' || i.id === 'message') onNavigate?.()
-                  i.run()
-                }}
+                onClick={() => pick(i)}
               >
                 <Icon name={i.icon} size={16} />
                 <span>
                   <strong>{i.label}</strong>
                   <span className="muted small">{i.hint}</span>
                 </span>
+                <kbd className="key-chip">{i.key}</kbd>
               </button>
             ))}
         </div>

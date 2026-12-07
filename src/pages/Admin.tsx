@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import Icon, { type IconName } from '../components/Icon'
+import PageHeader from '../components/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import { api, errorMessage } from '../lib/api'
 import { ROLE_LABELS } from '../lib/permissions'
@@ -44,12 +45,12 @@ export default function Admin() {
 
   return (
     <div className="page">
-      <div className="page-header">
-        <div>
-          <h1>Admin</h1>
-          <p className="muted">Manage your organization, invite people and keep an eye on the team’s workload.</p>
-        </div>
-        <div className="page-header-actions admin-orgs">
+      <PageHeader
+        crumbs={[{ label: 'Admin' }]}
+        icon="shield"
+        title="Admin"
+        right={
+          <>
           {adminOf.length > 1 && (
             <div className="segmented" role="tablist" aria-label="Organization">
               {adminOf.map((w) => (
@@ -62,8 +63,11 @@ export default function Admin() {
           <button type="button" className="btn btn-ghost" onClick={() => setCreating((c) => !c)}>
             <Icon name="plus" size={16} /> New organization
           </button>
-        </div>
-      </div>
+        
+          </>
+        }
+        sub={<p className="muted">Manage your organization, invite people and keep an eye on the team’s workload.</p>}
+      />
 
       {creating && (
         <NewOrganizationForm

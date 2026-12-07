@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
+import PageHeader from '../components/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import { TemplateCard, UseTemplateModal } from '../components/Templates'
 import { api, errorMessage } from '../lib/api'
 import { usePermissions } from '../lib/permissions'
-import { BUILT_IN_TEMPLATES, NEEDS_018, scheduleText, templates, WEEKDAYS, type Frequency, type ProjectTemplate } from '../lib/templates'
+import { BUILT_IN_TEMPLATES, NEEDS_018, templatesByCategory, scheduleText, templates, WEEKDAYS, type Frequency, type ProjectTemplate } from '../lib/templates'
 import type { Priority } from '../lib/types'
 import { useApi } from '../lib/useApi'
 import { useApp, useAuth, useCurrentUser } from '../store/useApp'
@@ -23,21 +24,14 @@ export default function Templates() {
   const [tab, setTab] = useState<Tab>(manager ? 'projects' : 'tasks')
   return (
     <div className="page page-wide">
-      <div className="page-header">
-        <div>
-          <h1>Templates</h1>
-          <p className="muted">Start projects from a ready plan, reuse common tasks, and let regular tasks create themselves.</p>
-        </div>
-      </div>
-      <div className="segmented tpl-tabs" role="tablist" aria-label="Templates">
-        {(['projects', 'tasks', 'recurring'] as Tab[])
-          .filter((t) => t !== 'projects' || manager)
-          .map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
-              <Icon name={t === 'projects' ? 'folder' : t === 'tasks' ? 'layers' : 'clock'} size={15} /> {t === 'projects' ? 'Project templates' : t === 'tasks' ? 'Task templates' : 'Recurring tasks'}
-            </button>
-          ))}
-      </div>
+      <PageHeader
+        crumbs={[{ label: 'Templates' }]}
+        icon="layers"
+        title="Templates"
+        active={tab}
+        tabs={(['projects', 'tasks', 'recurring'] as Tab[]).map((t) => ({ id: t, hidden: t === 'projects' && !manager, label: t === 'projects' ? 'Project templates' : t === 'tasks' ? 'Task templates' : 'Recurring tasks', onClick: () => setTab(t) }))}
+        sub={<p className="muted">Start projects from a ready plan, reuse common tasks, and let regular tasks create themselves.</p>}
+      />
       {tab === 'projects' && <ProjectTemplatesTab />}
       {tab === 'tasks' && <TaskTemplatesTab />}
       {tab === 'recurring' && <RecurringTab />}
@@ -67,6 +61,8 @@ function ProjectTemplatesTab() {
   const [workspaceId, setWorkspaceId] = useState(projectWorkspaces[0]?.id ?? '')
   const saved = useApi(() => templates.projectTemplates(workspaceId), [workspaceId], !!workspaceId)
   const [using, setUsing] = useState<ProjectTemplate | null | 'pick'>(null)
+  const categories = templatesByCategory(BUILT_IN_TEMPLATES).map((g) => g.category)
+  const [category, setCategory] = useState('All')
   return (
     <>
       <div className="time-bar">
@@ -99,11 +95,25 @@ function ProjectTemplatesTab() {
         </>
       )}
       <h2 className="tpl-section">Starter templates</h2>
-      <ul className="tpl-grid">
-        {BUILT_IN_TEMPLATES.map((t) => (
-          <TemplateCard key={t.id} t={t} onUse={() => (saved.data === null ? showToast(NEEDS_018, 'error') : setUsing(t))} />
+      <div className="segmented tpl-cats" role="group" aria-label="Category">
+        {['All', ...categories].map((c) => (
+          <button key={c} type="button" className={category === c ? 'active' : ''} aria-pressed={category === c} onClick={() => setCategory(c)}>
+            {c}
+          </button>
         ))}
-      </ul>
+      </div>
+      {templatesByCategory(BUILT_IN_TEMPLATES)
+        .filter((g) => category === 'All' || g.category === category)
+        .map((g) => (
+          <section key={g.category} className="tpl-cat">
+            <h3 className="tpl-cat-title">{g.category}</h3>
+            <ul className="tpl-grid">
+              {g.items.map((t) => (
+                <TemplateCard key={t.id} t={t} onUse={() => (saved.data === null ? showToast(NEEDS_018, 'error') : setUsing(t))} />
+              ))}
+            </ul>
+          </section>
+        ))}
       {using && using !== 'pick' && <UseTemplateModal initial={{ ...using, workspace_id: using.workspace_id ?? workspaceId }} onClose={() => setUsing(null)} />}
     </>
   )

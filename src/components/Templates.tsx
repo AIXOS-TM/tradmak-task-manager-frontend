@@ -6,7 +6,7 @@ import { api, errorMessage } from '../lib/api'
 import { extras } from '../lib/extras'
 import { usePermissions } from '../lib/permissions'
 import { planning } from '../lib/planning'
-import { BUILT_IN_TEMPLATES, payloadFromProject, templates, templateStats, type ProjectTemplate, type TaskTemplate } from '../lib/templates'
+import { BUILT_IN_TEMPLATES, templatesByCategory, payloadFromProject, templates, templateStats, type ProjectTemplate, type TaskTemplate } from '../lib/templates'
 import type { Project, Task, TaskList } from '../lib/types'
 import { useApi } from '../lib/useApi'
 import { workItems } from '../lib/workItems'
@@ -26,7 +26,7 @@ export function TemplateCard({ t, onUse, onDelete }: { t: ProjectTemplate; onUse
       <span className="tpl-accent" style={{ background: t.color }} />
       <div className="tpl-top">
         <strong>{t.name}</strong>
-        {t.builtIn ? <span className="chip chip-sm">Starter</span> : <span className="chip chip-sm">Yours</span>}
+        {t.builtIn ? <span className="chip chip-sm">{t.category ?? 'Starter'}</span> : <span className="chip chip-sm">Yours</span>}
       </div>
       {t.description && <p className="muted small tpl-desc">{t.description}</p>}
       <p className="small tpl-stats">
@@ -118,11 +118,18 @@ export function UseTemplateModal({ initial, onClose }: { initial?: ProjectTempla
             </label>
           )}
           {!tpl ? (
-            <ul className="tpl-grid">
-              {[...(saved.data ?? []), ...BUILT_IN_TEMPLATES].map((t) => (
-                <TemplateCard key={t.id} t={t} onUse={() => pick(t)} />
+            <>
+              {[...(saved.data?.length ? [{ category: 'Your templates', items: saved.data }] : []), ...templatesByCategory(BUILT_IN_TEMPLATES)].map((g) => (
+                <section key={g.category} className="tpl-cat">
+                  <h3 className="tpl-cat-title">{g.category}</h3>
+                  <ul className="tpl-grid">
+                    {g.items.map((t) => (
+                      <TemplateCard key={t.id} t={t} onUse={() => pick(t)} />
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </>
           ) : (
             <>
               <div className="modal-row modal-row-even">

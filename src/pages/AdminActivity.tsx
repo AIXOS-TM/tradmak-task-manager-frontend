@@ -70,7 +70,8 @@ export function RecentActivity({ workspaceId }: { workspaceId: string }) {
 }
 
 interface FeedProps {
-  workspaceId: string
+  /** null = every organization you can see (RLS decides). */
+  workspaceId: string | null
   actorId?: string | null
   category?: ActivityCategory
   limit?: number
@@ -78,7 +79,7 @@ interface FeedProps {
   compact?: boolean
 }
 
-function ActivityFeed({ workspaceId, actorId = null, category = 'all', limit = 40, compact = false }: FeedProps) {
+export function ActivityFeed({ workspaceId, actorId = null, category = 'all', limit = 40, compact = false }: FeedProps) {
   const first = useApi(() => api.activity(workspaceId, { actorId, category, limit }), [workspaceId, actorId, category, limit])
   const [older, setOlder] = useState<ActivityEntry[]>([])
   const [next, setNext] = useState<number | null | undefined>(undefined) // undefined = use the first page's cursor

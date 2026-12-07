@@ -1,3 +1,4 @@
+import MyWorkHeader from '../components/MyWorkHeader'
 import { useMemo, useState } from 'react'
 import Icon from '../components/Icon'
 import { ErrorState, LoadingState } from '../components/States'
@@ -75,12 +76,7 @@ export default function Calendar() {
 
   return (
     <div className="page page-wide">
-      <div className="page-header">
-        <div>
-          <h1>My calendar</h1>
-          <p className="muted">Your tasks on their due dates and the time you logged each day. Drag a task to another day to move it.</p>
-        </div>
-      </div>
+      <MyWorkHeader active="calendar" sub={<p className="muted small">Your tasks on their due dates and the time you logged each day. Drag a task to another day to move it.</p>} />
       <div className="time-bar">
         <div className="week-nav">
           <button type="button" className="icon-btn" aria-label="Previous" onClick={() => step(-1)}>

@@ -12,7 +12,7 @@
   justify-content: space-between;
   padding: 40px 56px;
   color: #fff;
-  background: #171717;
+  background: #0e1026;
   overflow: hidden;
 }
 
@@ -41,7 +41,7 @@
 
 .login-hero .brand-mark {
   background: #ededed;
-  color: #171717;
+  color: #0e1026;
 }
 .login-hero-body p {
   margin-bottom: 32px;
@@ -57,9 +57,9 @@
 }
 .lp-meeting,
 .lp-task {
-  border: 1px solid rgba(237, 237, 237, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
-  background: #1f1f21;
+  background: #1b1e36;
   padding: 16px;
 }
 .lp-meta,
@@ -94,7 +94,7 @@
   gap: 12px;
   background: #ededed;
   border-color: transparent;
-  color: #171717;
+  color: #0e1026;
 }
 .lp-check {
   flex: none;
@@ -125,7 +125,7 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #0f766e;
+  background: #4461d7;
   color: #fff;
   font-size: 10px;
   font-weight: 600;

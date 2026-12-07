@@ -50,6 +50,33 @@ export function recentProjectIds(userId: string): string[] {
   }
 }
 
+/** Recently opened tasks (Sidebar → Recent). Kept in this browser only. */
+export interface RecentTask {
+  id: string
+  title: string
+  project: string | null
+  color: string | null
+  at: string
+}
+const recentTaskKey = (userId: string) => `tt-recent-tasks:${userId}`
+export function recentTasks(userId: string): RecentTask[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(recentTaskKey(userId)) ?? '[]') as unknown
+    return Array.isArray(v) ? (v as RecentTask[]).filter((x) => x && typeof x.id === 'string').slice(0, 15) : []
+  } catch {
+    return []
+  }
+}
+export function rememberTask(userId: string, t: Omit<RecentTask, 'at'>): void {
+  try {
+    const next = [{ ...t, at: new Date().toISOString() }, ...recentTasks(userId).filter((x) => x.id !== t.id)].slice(0, 15)
+    localStorage.setItem(recentTaskKey(userId), JSON.stringify(next))
+    window.dispatchEvent(new Event(RECENT_CHANGED))
+  } catch {
+    // storage blocked
+  }
+}
+
 export function rememberProject(userId: string, projectId: string): void {
   try {
     const next = [projectId, ...recentProjectIds(userId).filter((id) => id !== projectId)].slice(0, 8)

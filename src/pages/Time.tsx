@@ -1,17 +1,21 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
+import MyWorkHeader from '../components/MyWorkHeader'
 import Icon from '../components/Icon'
+import PageHeader from '../components/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import { LogTimeModal } from '../components/TimeTracking'
 import { errorMessage } from '../lib/api'
 import { extras, formatHours, localDate, NEEDS_017, type TimeEntry } from '../lib/extras'
+import { NEEDS_020, org, type Timesheet } from '../lib/org'
 import { usePermissions } from '../lib/permissions'
 import { useApi } from '../lib/useApi'
 import { useTimeChanges } from '../lib/useTimeChanges'
-import { useApp, useCurrentUser } from '../store/useApp'
+import { useApp, useAuth, useCurrentUser } from '../store/useApp'
 import '../styles/extras.css'
 
-type Tab = 'mine' | 'team' | 'entries'
+type Tab = 'mine' | 'team' | 'entries' | 'approvals'
 
 function monday(d: Date): Date {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate())
@@ -22,10 +26,16 @@ const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), 
 const dayLabel = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })
 
 /** /time — My timesheet (week grid), Team (managers) and every entry. */
-export default function Time() {
+export default function Time({ personal = false }: { personal?: boolean }) {
   const { projectWorkspaces } = usePermissions()
-  const manager = projectWorkspaces.length > 0
+  const manager = projectWorkspaces.length > 0 && !personal
+  const [params] = useSearchParams()
+  const urlTab = params.get('tab')
   const [tab, setTab] = useState<Tab>('mine')
+  // /time?tab=team | entries (sidebar flyout links)
+  useEffect(() => {
+    if (urlTab === 'team' || urlTab === 'entries' || urlTab === 'mine' || urlTab === 'approvals') setTab(urlTab)
+  }, [urlTab])
   const [start, setStart] = useState(() => monday(new Date()))
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(start, i)), [start])
   const from = localDate(days[0])
@@ -39,19 +49,40 @@ export default function Time() {
 
   return (
     <div className="page page-wide">
-      <div className="page-header">
-        <div>
-          <h1>Time</h1>
-          <p className="muted">Log what you worked on. Managers see their team's time and use it for budgets.</p>
-        </div>
-        <div className="page-header-actions">
-          <button type="button" className="btn btn-primary" onClick={() => setLogging({})}>
-            <Icon name="plus" size={16} /> Log time
-          </button>
-        </div>
-      </div>
+      {personal ? (
+        <MyWorkHeader
+          active="timesheet"
+          right={
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setLogging({})}>
+              <Icon name="plus" size={15} /> Log time
+            </button>
+          }
+        />
+      ) : (
+        <PageHeader
+          crumbs={[{ label: 'Time' }]}
+          icon="clock"
+          title="Time"
+          active={tab}
+          tabs={(['mine', ...(manager ? ['team'] : []), 'entries', 'approvals'] as Tab[]).map((t) => ({ id: t, label: t === 'mine' ? 'My timesheet' : t === 'team' ? 'Company timesheet' : t === 'entries' ? 'All time' : 'Approvals', onClick: () => setTab(t) }))}
+          right={
+            <>
+            <button type="button" className="btn btn-primary" onClick={() => setLogging({})}>
+              <Icon name="plus" size={16} /> Log time
+            </button>
+          
+            </>
+          }
+          sub={<p className="muted">Log what you worked on. Managers see their team's time and use it for budgets.</p>}
+        />
+      )}
 
+      {tab === 'approvals' ? (
+        <Approvals manager={projectWorkspaces.length > 0} />
+      ) : (
+      <>
       <div className="time-bar">
+        {personal && (
         <div className="segmented" role="tablist" aria-label="Time views">
           {(['mine', ...(manager ? ['team'] : []), 'entries'] as Tab[]).map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
@@ -59,6 +90,7 @@ export default function Time() {
             </button>
           ))}
         </div>
+        )}
         <div className="week-nav">
           <button type="button" className="icon-btn" aria-label="Previous week" onClick={() => setStart(addDays(start, -7))}>
             <Icon name="chevronLeft" />
@@ -95,6 +127,9 @@ export default function Time() {
         <WeekGrid entries={entries.data} days={days} rowOf={(e) => ({ key: e.user_id, label: e.user?.name ?? 'Someone', person: e.user })} empty="Nobody on your projects logged time this week." />
       ) : (
         <EntryList entries={entries.data} />
+      )}
+      {tab === 'mine' && entries.data && <SubmitWeek weekStart={from} minutes={entries.data.reduce((n, e) => n + e.minutes, 0)} />}
+      </>
       )}
 
       {logging && <LogTimeModal date={logging.date} presetTaskId={logging.taskId} onClose={() => setLogging(null)} onSaved={entries.reload} />}
@@ -270,6 +305,191 @@ function EntryList({ entries }: { entries: TimeEntry[] }) {
           </tbody>
         </table>
       </div>
+    </>
+  )
+}
+
+/** "Submit week for approval" under My timesheet, with the week's current status. */
+function SubmitWeek({ weekStart, minutes }: { weekStart: string; minutes: number }) {
+  const { workspaces } = useAuth()
+  const { showToast } = useApp()
+  const mine = useApi(() => org.myTimesheets(), [])
+  const [ws, setWs] = useState(workspaces[0]?.id ?? '')
+  const [busy, setBusy] = useState(false)
+  if (mine.data === null || !ws) return null
+  const sheet = (mine.data ?? []).find((t) => t.week_start === weekStart && t.workspace_id === ws)
+  const run = async (fn: () => Promise<void>, msg: string) => {
+    setBusy(true)
+    try {
+      await fn()
+      showToast(msg)
+      mine.reload()
+    } catch (err) {
+      showToast(errorMessage(err), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className={`card submit-week status-${sheet?.status ?? 'none'}`}>
+      <div className="submit-week-text">
+        <strong>
+          {!sheet ? 'Ready to send this week?' : sheet.status === 'submitted' ? 'Waiting for approval' : sheet.status === 'approved' ? 'Approved — this week is locked' : 'Changes requested'}
+        </strong>
+        <span className="muted small">
+          {!sheet
+            ? `${formatHours(minutes)} logged. Your manager can approve it, then the week is locked.`
+            : sheet.status === 'rejected'
+              ? sheet.decision_note || 'Fix your time and submit again.'
+              : `${formatHours(sheet.minutes)} submitted${sheet.decided_by ? ` · by ${sheet.decided_by.name}` : ''}${sheet.decision_note ? ` · “${sheet.decision_note}”` : ''}`}
+        </span>
+      </div>
+      {workspaces.length > 1 && (
+        <select className="input input-sm" value={ws} onChange={(e) => setWs(e.target.value)} aria-label="Organization">
+          {workspaces.map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.name}
+            </option>
+          ))}
+        </select>
+      )}
+      {sheet?.status === 'submitted' ? (
+        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void run(() => org.withdrawTimesheet(sheet.id), 'Submission withdrawn')}>
+          Withdraw
+        </button>
+      ) : sheet?.status !== 'approved' ? (
+        <button type="button" className="btn btn-primary btn-sm" disabled={busy || minutes === 0} onClick={() => void run(() => org.submitTimesheet(ws, weekStart), 'Week submitted for approval')}>
+          <Icon name="send" size={14} /> {sheet ? 'Submit again' : 'Submit week'}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+/** Time → Approvals: managers approve / reject weeks; everyone sees their own. */
+function Approvals({ manager }: { manager: boolean }) {
+  const { showToast } = useApp()
+  const me = useCurrentUser()
+  const [status, setStatus] = useState<'submitted' | 'approved' | 'rejected' | 'all'>(manager ? 'submitted' : 'all')
+  const [scope, setScope] = useState<'team' | 'mine'>(manager ? 'team' : 'mine')
+  const list = useApi(() => (scope === 'team' ? org.teamTimesheets(status) : org.myTimesheets()), [scope, status])
+  const [busy, setBusy] = useState<string | null>(null)
+  const decide = async (t: Timesheet, to: 'approved' | 'rejected' | 'submitted') => {
+    const note = to === 'rejected' ? window.prompt('What needs to change? (sent to them)', '') : ''
+    if (note === null) return
+    setBusy(t.id)
+    try {
+      await org.decideTimesheet(t.id, to, note)
+      showToast(to === 'approved' ? `Approved ${t.user?.name ?? ''}'s week` : to === 'rejected' ? 'Sent back for changes' : 'Week re-opened')
+      list.reload()
+    } catch (err) {
+      showToast(errorMessage(err), 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+  const rows = (list.data ?? []).filter((t) => scope === 'team' || status === 'all' || t.status === status)
+  const week = (d: string) => {
+    const a = new Date(`${d}T00:00:00`)
+    const b = addDays(a, 6)
+    return `${a.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – ${b.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`
+  }
+  return (
+    <>
+      <div className="tw-toolbar">
+        {manager && (
+          <div className="seg-pill" role="group" aria-label="Whose timesheets">
+            <button type="button" className={scope === 'team' ? 'on' : ''} onClick={() => setScope('team')}>
+              Team
+            </button>
+            <button type="button" className={scope === 'mine' ? 'on' : ''} onClick={() => setScope('mine')}>
+              Mine
+            </button>
+          </div>
+        )}
+        <label className="pill-select">
+          <Icon name="filter" size={15} />
+          <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Status">
+            <option value="submitted">Waiting for approval</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Changes requested</option>
+            <option value="all">All</option>
+          </select>
+        </label>
+      </div>
+      {list.data === null ? (
+        <div className="card">
+          <EmptyState icon="check" title="Approvals aren't set up yet" text={NEEDS_020} />
+        </div>
+      ) : list.error && !list.data ? (
+        <div className="card">
+          <ErrorState message={list.error} onRetry={list.reload} />
+        </div>
+      ) : !list.data ? (
+        <div className="card">
+          <LoadingState label="Loading timesheets…" />
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="card">
+          <EmptyState icon="check" title={status === 'submitted' ? 'Nothing waiting for approval' : 'No timesheets here'} text={scope === 'mine' ? 'Submit a week from My timesheet.' : 'When people submit their week, it shows up here.'} />
+        </div>
+      ) : (
+        <div className="card wt-card">
+          <table className="wt-table approvals-table">
+            <thead>
+              <tr>
+                <th>Person</th>
+                <th>Week</th>
+                <th>Hours</th>
+                <th>Status</th>
+                <th>Submitted</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((t) => (
+                <tr key={t.id}>
+                  <td>
+                    <span className="with-avatar">
+                      <Avatar user={t.user} size={24} /> {t.user?.name ?? 'Someone'}
+                    </span>
+                  </td>
+                  <td>{week(t.week_start)}</td>
+                  <td className="strong">{formatHours(t.minutes)}</td>
+                  <td>
+                    <span className={`chip chip-sm approval-${t.status}`}>{t.status === 'submitted' ? 'Waiting' : t.status === 'approved' ? 'Approved' : 'Changes requested'}</span>
+                    {t.decision_note && <div className="muted small">“{t.decision_note}”</div>}
+                    {t.note && <div className="muted small">Note: {t.note}</div>}
+                  </td>
+                  <td className="muted small">{new Date(t.submitted_at).toLocaleDateString()}</td>
+                  <td className="approvals-actions">
+                    {scope === 'team' && t.status === 'submitted' && (
+                      <>
+                        <button type="button" className="btn btn-primary btn-sm" disabled={busy === t.id || t.user_id === me.id} title={t.user_id === me.id ? 'Ask another manager or an admin' : undefined} onClick={() => void decide(t, 'approved')}>
+                          Approve
+                        </button>
+                        <button type="button" className="btn btn-ghost btn-sm" disabled={busy === t.id} onClick={() => void decide(t, 'rejected')}>
+                          Reject
+                        </button>
+                      </>
+                    )}
+                    {scope === 'team' && t.status !== 'submitted' && (
+                      <button type="button" className="btn btn-ghost btn-sm" disabled={busy === t.id} onClick={() => void decide(t, 'submitted')}>
+                        Re-open
+                      </button>
+                    )}
+                    {scope === 'mine' && t.status === 'submitted' && (
+                      <button type="button" className="btn btn-ghost btn-sm" disabled={busy === t.id} onClick={() => void org.withdrawTimesheet(t.id).then(list.reload, (err) => showToast(errorMessage(err), 'error'))}>
+                        Withdraw
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </>
   )
 }

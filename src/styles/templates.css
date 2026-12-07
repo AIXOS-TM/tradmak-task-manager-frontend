@@ -116,3 +116,22 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Starter templates grouped by category (e.g. Beauty & Spa). */
+.tpl-cats {
+  margin-bottom: 4px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.tpl-cats button {
+  white-space: nowrap;
+}
+.tpl-cat + .tpl-cat {
+  margin-top: 4px;
+}
+.tpl-cat-title {
+  margin: 14px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}

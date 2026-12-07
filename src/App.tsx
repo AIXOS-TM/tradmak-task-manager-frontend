@@ -7,6 +7,9 @@ import Home from './pages/Home'
 import Inbox from './pages/Inbox'
 import Templates from './pages/Templates'
 import Time from './pages/Time'
+import MyActivity from './pages/MyActivity'
+import Finance from './pages/Finance'
+import Reports from './pages/Reports'
 import Chat from './pages/Chat'
 import Clients from './pages/Clients'
 import Dashboard from './pages/Dashboard'
@@ -42,6 +45,8 @@ function App() {
         <Route path="/inbox" element={<Inbox />} />
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/time" element={<Time />} />
+        <Route path="/my-work/timesheet" element={<Time personal />} />
+        <Route path="/my-work/activity" element={<MyActivity />} />
         <Route path="/templates" element={<Templates />} />
         <Route path="/projects" element={<Projects />} />
         <Route path="/projects/:projectId" element={<ProjectDetail />} />
@@ -55,6 +60,8 @@ function App() {
         {/* The old Team page grew into People. */}
         <Route path="/team" element={<Navigate to="/people" replace />} />
         <Route path="/resources" element={<Resources />} />
+        <Route path="/finance" element={<Finance />} />
+        <Route path="/reports" element={<Reports />} />
         <Route path="/clients" element={<Clients />} />
         <Route path="/clients/:clientId" element={<Clients />} />
         <Route path="/admin" element={<Admin />} />

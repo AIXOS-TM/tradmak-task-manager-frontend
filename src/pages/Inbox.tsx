@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
+import PageHeader from '../components/PageHeader'
+import { DueDate, StatusBadge } from '../components/Badges'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
-import { errorMessage } from '../lib/api'
+import { api, errorMessage } from '../lib/api'
 import { extras } from '../lib/extras'
 import { notifications, NOTIFICATIONS_CHANGED, type AppNotification } from '../lib/notifications'
 import { useApi } from '../lib/useApi'
@@ -12,6 +14,9 @@ import { timeAgo } from '../utils/format'
 import '../styles/extras.css'
 
 type Tab = 'unread' | 'all' | 'archived'
+type Kind = 'all' | 'tasks' | 'comments' | 'chat' | 'other'
+const kindOf = (k: AppNotification['kind']): Kind =>
+  k === 'task_assigned' || k === 'task_completed' ? 'tasks' : k === 'task_comment' || k === 'comment_mention' ? 'comments' : k === 'chat_mention' || k === 'direct_message' || k === 'channel_added' ? 'chat' : 'other'
 const changed = () => window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED))
 
 /** /inbox — every notification: read, mark unread, archive. */
@@ -21,7 +26,25 @@ export default function Inbox() {
   const { openTask, showToast } = useApp()
   const list = useApi(() => notifications.list({ archived: tab === 'archived', limit: 200 }), [tab])
   const [busy, setBusy] = useState(false)
-  const shown = (list.data ?? []).filter((n) => tab !== 'unread' || !n.read_at)
+  const [q, setQ] = useState('')
+  const [kind, setKind] = useState<Kind>('all')
+  const [selected, setSelected] = useState<string | null>(null)
+  const [menu, setMenu] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!menu) return
+    const onDown = (e: MouseEvent) => menuRef.current && !menuRef.current.contains(e.target as Node) && setMenu(false)
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [menu])
+  const needle = q.trim().toLowerCase()
+  const shown = (list.data ?? []).filter(
+    (n) =>
+      (tab !== 'unread' || !n.read_at) &&
+      (kind === 'all' || kindOf(n.kind) === kind) &&
+      (!needle || `${n.title} ${n.body} ${n.actor?.name ?? ''}`.toLowerCase().includes(needle)),
+  )
+  const current = shown.find((n) => n.id === selected) ?? null
   const unreadCount = (list.data ?? []).filter((n) => !n.read_at).length
 
   const run = async (fn: () => Promise<void>, ok?: string) => {
@@ -46,32 +69,48 @@ export default function Inbox() {
 
   return (
     <div className="page">
-      <div className="page-header">
-        <div>
-          <h1>Inbox</h1>
-          <p className="muted">New tasks, comments, mentions and messages for you. Archive what's done to keep it tidy.</p>
-        </div>
-        <div className="page-header-actions">
-          {tab !== 'archived' && unreadCount > 0 && (
-            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void run(() => notifications.markAllRead(), 'All marked as read')}>
-              <Icon name="check" size={15} /> Mark all read
-            </button>
-          )}
-          {tab === 'all' && (list.data ?? []).some((n) => n.read_at) && (
-            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void run(() => extras.archiveNotifications((list.data ?? []).filter((n) => n.read_at).map((n) => n.id), true), 'Read items archived')}>
-              <Icon name="download" size={15} /> Archive all read
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="segmented inbox-tabs" role="tablist" aria-label="Inbox">
-        {(['unread', 'all', 'archived'] as Tab[]).map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
-            {t === 'unread' ? 'Unread' : t === 'all' ? 'All' : 'Archived'}
-            {t === 'unread' && tab === 'unread' && unreadCount > 0 && <span className="seg-count">{unreadCount}</span>}
+      <PageHeader
+        crumbs={[{ label: 'Inbox' }]}
+        icon="bell"
+        title="Inbox"
+        active={tab}
+        tabs={(['unread', 'all', 'archived'] as Tab[]).map((t) => ({ id: t, label: t === 'unread' ? 'Unread' : t === 'all' ? 'All' : 'Archived', count: t === 'unread' ? unreadCount : undefined, onClick: () => setTab(t) }))}
+      />
+      <div className="inbox-toolbar">
+        <label className="pill-search">
+          <Icon name="search" size={15} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search inbox" aria-label="Search inbox" />
+        </label>
+        <label className="pill-select">
+          <Icon name="filter" size={15} />
+          <select value={kind} onChange={(e) => setKind(e.target.value as Kind)} aria-label="Filter by type">
+            <option value="all">All types</option>
+            <option value="tasks">Tasks</option>
+            <option value="comments">Comments & mentions</option>
+            <option value="chat">Chat</option>
+            <option value="other">Projects, meetings & automations</option>
+          </select>
+        </label>
+        <div className="pop-anchor" ref={menuRef}>
+          <button type="button" className="icon-btn" aria-label="Inbox options" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+            <Icon name="more" size={18} />
           </button>
-        ))}
+          {menu && (
+            <div className="dropdown pop-right" role="menu">
+              <button type="button" role="menuitem" className="dropdown-item" disabled={busy || unreadCount === 0 || tab === 'archived'} onClick={() => { setMenu(false); void run(() => notifications.markAllRead(), 'All marked as read') }}>
+                <Icon name="check" size={15} /> Mark all as read
+              </button>
+              <button type="button" role="menuitem" className="dropdown-item" disabled={busy || tab === 'archived' || !(list.data ?? []).some((n) => n.read_at)} onClick={() => { setMenu(false); void run(() => extras.archiveNotifications((list.data ?? []).filter((n) => n.read_at).map((n) => n.id), true), 'Read items archived') }}>
+                <Icon name="download" size={15} /> Archive read items
+              </button>
+              <button type="button" role="menuitem" className="dropdown-item" disabled={busy || tab === 'archived' || shown.length === 0} onClick={() => { setMenu(false); void run(() => extras.archiveNotifications(shown.map((n) => n.id), true), 'Archived') }}>
+                <Icon name="download" size={15} /> Archive all shown
+              </button>
+            </div>
+          )}
+        </div>
       </div>
+
       {list.error && !list.data ? (
         <div className="card">
           <ErrorState message={list.error} onRetry={list.reload} />
@@ -80,35 +119,109 @@ export default function Inbox() {
         <div className="card">
           <LoadingState label="Loading your inbox…" />
         </div>
-      ) : shown.length === 0 ? (
-        <div className="card">
-          <EmptyState icon="bell" title={tab === 'unread' ? "You're all caught up" : tab === 'archived' ? 'Nothing archived' : 'Nothing here yet'} text={tab === 'unread' ? 'New notifications will show up here.' : undefined} />
-        </div>
       ) : (
-        <ul className="card inbox-list">
-          {shown.map((n) => (
-            <li key={n.id} className={`inbox-item ${n.read_at ? '' : 'unread'}`}>
-              <button type="button" className="inbox-open" onClick={() => open(n)}>
-                {n.actor ? <Avatar user={n.actor} size={32} /> : <span className="notif-kind"><Icon name="bell" size={15} /></span>}
-                <span className="inbox-text">
-                  <span className="inbox-title">{n.title}</span>
-                  {n.body && <span className="muted small truncate">{n.body}</span>}
-                </span>
-                <span className="muted small inbox-time">{timeAgo(n.created_at)}</span>
-              </button>
-              <div className="inbox-actions">
-                {tab !== 'archived' && (
-                  <button type="button" className="icon-btn" disabled={busy} title={n.read_at ? 'Mark as unread' : 'Mark as read'} aria-label={n.read_at ? `Mark "${n.title}" as unread` : `Mark "${n.title}" as read`} onClick={() => void run(() => (n.read_at ? extras.markUnread([n.id]) : notifications.markRead([n.id])))}>
-                    <Icon name={n.read_at ? 'mail' : 'check'} size={15} />
+        <div className="inbox-split">
+          {shown.length === 0 ? (
+            <div className="card inbox-list">
+              <EmptyState icon="bell" title={needle || kind !== 'all' ? 'Nothing matches' : tab === 'unread' ? 'All quiet for now' : tab === 'archived' ? 'Nothing archived' : 'Nothing here yet'} text={tab === 'unread' && !needle ? 'New notifications will show up here.' : undefined} />
+            </div>
+          ) : (
+            <ul className="card inbox-list">
+              {shown.map((n) => (
+                <li key={n.id} className={`inbox-item ${n.read_at ? '' : 'unread'} ${current?.id === n.id ? 'selected' : ''}`}>
+                  <button
+                    type="button"
+                    className="inbox-open"
+                    onClick={() => {
+                      // Phones have no preview pane: open the item straight away.
+                      if (window.innerWidth <= 960) return open(n)
+                      setSelected(n.id)
+                      if (!n.read_at) {
+                        list.setData((d) => d?.map((x) => (x.id === n.id ? { ...x, read_at: new Date().toISOString() } : x)))
+                        void notifications.markRead([n.id]).then(changed)
+                      }
+                    }}
+                    onDoubleClick={() => open(n)}
+                  >
+                    {n.actor ? <Avatar user={n.actor} size={32} /> : <span className="notif-kind"><Icon name="bell" size={15} /></span>}
+                    <span className="inbox-text">
+                      <span className="inbox-title">{n.title}</span>
+                      {n.body && <span className="muted small truncate">{n.body}</span>}
+                    </span>
+                    <span className="muted small inbox-time">{timeAgo(n.created_at)}</span>
                   </button>
-                )}
-                <button type="button" className="icon-btn" disabled={busy} title={tab === 'archived' ? 'Move back to inbox' : 'Archive'} aria-label={tab === 'archived' ? `Move "${n.title}" back` : `Archive "${n.title}"`} onClick={() => void run(() => extras.archiveNotifications([n.id], tab !== 'archived'), tab === 'archived' ? 'Moved back to the inbox' : 'Archived')}>
-                  <Icon name={tab === 'archived' ? 'arrowRight' : 'download'} size={15} />
-                </button>
+                  <div className="inbox-actions">
+                    {tab !== 'archived' && (
+                      <button type="button" className="icon-btn" disabled={busy} title={n.read_at ? 'Mark as unread' : 'Mark as read'} aria-label={n.read_at ? `Mark "${n.title}" as unread` : `Mark "${n.title}" as read`} onClick={() => void run(() => (n.read_at ? extras.markUnread([n.id]) : notifications.markRead([n.id])))}>
+                        <Icon name={n.read_at ? 'mail' : 'check'} size={15} />
+                      </button>
+                    )}
+                    <button type="button" className="icon-btn" disabled={busy} title={tab === 'archived' ? 'Move back to inbox' : 'Archive'} aria-label={tab === 'archived' ? `Move "${n.title}" back` : `Archive "${n.title}"`} onClick={() => void run(() => extras.archiveNotifications([n.id], tab !== 'archived'), tab === 'archived' ? 'Moved back to the inbox' : 'Archived')}>
+                      <Icon name={tab === 'archived' ? 'arrowRight' : 'download'} size={15} />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="card inbox-preview">{current ? <Preview n={current} onOpen={() => open(current)} /> : <div className="inbox-preview-empty"><span className="notif-empty-art"><Icon name="mail" size={34} /></span><strong>Nothing to preview</strong><span className="muted small">Select an item to see it here.</span></div>}</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Right-hand preview: the notification, plus the task it is about. */
+function Preview({ n, onOpen }: { n: AppNotification; onOpen: () => void }) {
+  const task = useApi(() => (n.task_id ? api.task(n.task_id) : Promise.resolve(null)), [n.task_id])
+  const t = task.data
+  return (
+    <div className="inbox-preview-body">
+      <div className="inbox-preview-head">
+        {n.actor ? <Avatar user={n.actor} size={36} /> : <span className="notif-kind"><Icon name="bell" size={16} /></span>}
+        <div className="min0">
+          <strong>{n.title}</strong>
+          <div className="muted small">
+            {n.actor ? `${n.actor.name} · ` : ''}
+            {timeAgo(n.created_at)}
+          </div>
+        </div>
+      </div>
+      {n.body && <p className="inbox-preview-text">{n.body}</p>}
+      {n.task_id && (
+        <div className="inbox-preview-task">
+          {task.error ? (
+            <span className="muted small">This task is no longer available.</span>
+          ) : !t ? (
+            <span className="muted small">Loading task…</span>
+          ) : (
+            <>
+              <div className="inbox-preview-task-title">
+                <Icon name="checkCircle" size={16} /> {t.title}
               </div>
-            </li>
-          ))}
-        </ul>
+              <div className="inbox-preview-meta">
+                <StatusBadge status={t.status} />
+                {t.due_date && <DueDate date={t.due_date} done={t.status === 'done'} />}
+                {t.project && (
+                  <span className="muted small">
+                    <span className="dot" style={{ background: t.project.color }} /> {t.project.name}
+                  </span>
+                )}
+                {t.assignee && (
+                  <span className="muted small with-avatar">
+                    <Avatar user={t.assignee} size={18} /> {t.assignee.name}
+                  </span>
+                )}
+              </div>
+              {t.description && <p className="muted small inbox-preview-desc">{t.description}</p>}
+            </>
+          )}
+        </div>
+      )}
+      {n.link && (
+        <button type="button" className="btn btn-primary btn-sm" onClick={onOpen}>
+          Open <Icon name="arrowRight" size={14} />
+        </button>
       )}
     </div>
   )

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import MyWorkHeader from '../components/MyWorkHeader'
 import AddPersonalTaskModal from '../components/AddPersonalTaskModal'
 import Avatar, { AvatarStack } from '../components/Avatar'
 import { DueDate, PriorityBadge, ProjectStatusBadge, StatusBadge } from '../components/Badges'
@@ -11,7 +12,7 @@ import { usePermissions } from '../lib/permissions'
 import type { Priority, Project, Task, TaskSource, TaskStatus } from '../lib/types'
 import { useApi } from '../lib/useApi'
 import { useApp, useCurrentUser } from '../store/useApp'
-import { addDays, formatDateTime, formatDue, formatLongDate, formatMinutes, formatShortDate, todayISO } from '../utils/format'
+import { addDays, formatDateTime, formatDue, formatMinutes, formatShortDate, todayISO } from '../utils/format'
 import { PRIORITY_LABELS, PRIORITY_ORDER } from '../utils/labels'
 import '../styles/dashboard.css'
 import '../styles/planning.css'
@@ -68,7 +69,9 @@ function sortTasks(list: Task[], key: SortKey): Task[] {
 }
 
 export default function Dashboard() {
-  const [page, setPage] = useState<'tasks' | 'projects'>('tasks')
+  const [params, setParams] = useSearchParams()
+  const page: 'tasks' | 'projects' = params.get('tab') === 'projects' ? 'projects' : 'tasks'
+  const setPage = (p: 'tasks' | 'projects') => setParams(p === 'projects' ? { tab: 'projects' } : {}, { replace: true })
   const currentUser = useCurrentUser()
   const { openTask, showToast, invalidate } = useApp()
   const [source, setSource] = useState<SourceTab>('assigned')
@@ -159,37 +162,9 @@ export default function Dashboard() {
 
   return (
     <div className="page">
-      <div className="page-header">
-        <div>
-          <p className="eyebrow">{formatLongDate(todayISO())}</p>
-          <h1>My work</h1>
-          <p className="muted">
-            {s ? (
-              <>
-                You have <strong>{s.today} {s.today === 1 ? 'task' : 'tasks'} due today</strong>
-                {s.overdue > 0 && (
-                  <>
-                    {' '}and <strong className="text-danger">{s.overdue} overdue</strong>
-                  </>
-                )}
-                .
-              </>
-            ) : summary.error ? (
-              <span className="text-danger">Couldn't load your summary: {summary.error}</span>
-            ) : (
-              'Loading your day…'
-            )}
-          </p>
-        </div>
-      </div>
-
-      <div className="work-tabs" role="tablist" aria-label="My work">
-        <button type="button" role="tab" aria-selected={page === 'tasks'} className={page === 'tasks' ? 'active' : ''} onClick={() => setPage('tasks')}>
-          <Icon name="tasks" size={16} /> My tasks
-        </button>
-        <button type="button" role="tab" aria-selected={page === 'projects'} className={page === 'projects' ? 'active' : ''} onClick={() => setPage('projects')}>
-          <Icon name="folder" size={16} /> My projects
-        </button>
+      <MyWorkHeader
+        active={page === 'projects' ? 'projects' : 'tasks'}
+        right={
         <div className="due-counters" aria-label="When things are due">
           {(['late', 'today', 'upcoming'] as const).map((b) => (
             <button
@@ -208,7 +183,29 @@ export default function Dashboard() {
             </button>
           ))}
         </div>
-      </div>
+        }
+        sub={
+          <>
+          <p className="muted small">
+            {s ? (
+              <>
+                You have <strong>{s.today} {s.today === 1 ? 'task' : 'tasks'} due today</strong>
+                {s.overdue > 0 && (
+                  <>
+                    {' '}and <strong className="text-danger">{s.overdue} overdue</strong>
+                  </>
+                )}
+                .
+              </>
+            ) : summary.error ? (
+              <span className="text-danger">Couldn't load your summary: {summary.error}</span>
+            ) : (
+              'Loading your day…'
+            )}
+          </p>
+          </>
+        }
+      />
 
       {page === 'projects' ? (
         <MyProjects userId={currentUser.id} />

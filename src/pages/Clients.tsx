@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AvatarStack } from '../components/Avatar'
 import { ProjectStatusBadge } from '../components/Badges'
 import Icon from '../components/Icon'
+import PageHeader from '../components/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import { api, errorMessage } from '../lib/api'
 import { usePermissions } from '../lib/permissions'
@@ -81,16 +82,12 @@ function ClientList() {
 
   return (
     <div className="page">
-      <div className="page-header">
-        <div>
-          <h1>Clients</h1>
-          <p className="muted">
-            {clients.data
-              ? `${active.length} ${active.length === 1 ? 'client' : 'clients'} · ${openTotal} open tasks${lateTotal ? ` · ${lateTotal} late` : ''}`
-              : 'Loading clients…'}
-          </p>
-        </div>
-        <div className="page-header-actions">
+      <PageHeader
+        crumbs={[{ label: 'Clients' }]}
+        icon="briefcase"
+        title="Clients"
+        right={
+          <>
           {allowed.length > 1 && (
             <select className="input input-sm" value={workspaceId} onChange={(e) => setPicked(e.target.value)} aria-label="Organization">
               {allowed.map((w) => (
@@ -103,8 +100,13 @@ function ClientList() {
           <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>
             <Icon name="plus" size={16} /> Add client
           </button>
-        </div>
-      </div>
+        
+          </>
+        }
+        sub={<p className="muted">{clients.data
+              ? `${active.length} ${active.length === 1 ? 'client' : 'clients'} · ${openTotal} open tasks${lateTotal ? ` · ${lateTotal} late` : ''}`
+              : 'Loading clients…'}</p>}
+      />
 
       <div className="plan-toolbar">
         <label className="input-icon plan-search">
