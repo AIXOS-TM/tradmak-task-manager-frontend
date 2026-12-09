@@ -14,9 +14,19 @@ import { timeAgo } from '../utils/format'
 import '../styles/extras.css'
 
 type Tab = 'unread' | 'all' | 'archived'
-type Kind = 'all' | 'tasks' | 'comments' | 'chat' | 'other'
-const kindOf = (k: AppNotification['kind']): Kind =>
-  k === 'task_assigned' || k === 'task_completed' ? 'tasks' : k === 'task_comment' || k === 'comment_mention' ? 'comments' : k === 'chat_mention' || k === 'direct_message' || k === 'channel_added' ? 'chat' : 'other'
+// Same groups as Settings → Notifications.
+type Kind = 'all' | 'tasks' | 'comments' | 'chat' | 'projects' | 'meetings' | 'time' | 'other'
+const KIND_LABEL: Record<Exclude<Kind, 'all'>, string> = { tasks: 'Tasks', comments: 'Comments & mentions', chat: 'Chat', projects: 'Projects & messages', meetings: 'Meetings', time: 'Time', other: 'Reminders & other' }
+const kindOf = (k: AppNotification['kind']): Kind => {
+  const s = k as string
+  if (['task_assigned', 'task_completed', 'follow_update', 'automation', 'project_update'].includes(s)) return 'tasks'
+  if (s === 'task_comment' || s === 'comment_mention') return 'comments'
+  if (['chat_mention', 'direct_message', 'channel_added'].includes(s)) return 'chat'
+  if (['project_added', 'message_posted', 'event_invite', 'form_submission'].includes(s)) return 'projects'
+  if (s === 'meeting_ready') return 'meetings'
+  if (s === 'time_reminder' || s === 'timesheet') return 'time'
+  return 'other'
+}
 const changed = () => window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED))
 
 /** /inbox — every notification: read, mark unread, archive. */
@@ -28,6 +38,9 @@ export default function Inbox() {
   const [busy, setBusy] = useState(false)
   const [q, setQ] = useState('')
   const [kind, setKind] = useState<Kind>('all')
+  const [projectId, setProjectId] = useState('all')
+  const [from, setFrom] = useState('all')
+  const projects = useApi(() => api.projects(), [], true, { cache: 'projects', persist: true })
   const [selected, setSelected] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -40,11 +53,26 @@ export default function Inbox() {
   const needle = q.trim().toLowerCase()
   const shown = (list.data ?? []).filter(
     (n) =>
-      (tab !== 'unread' || !n.read_at) &&
+      // In Unread, the item you just opened stays in the list until you move on.
+      (tab !== 'unread' || !n.read_at || n.id === selected) &&
       (kind === 'all' || kindOf(n.kind) === kind) &&
+      (projectId === 'all' || n.project_id === projectId) &&
+      (from === 'all' || n.actor?.id === from) &&
       (!needle || `${n.title} ${n.body} ${n.actor?.name ?? ''}`.toLowerCase().includes(needle)),
   )
   const current = shown.find((n) => n.id === selected) ?? null
+  // Filter choices come from what's actually in the list.
+  const projectOptions = (() => {
+    // Projects that appear in the inbox first, then the rest of your active projects.
+    const ids = new Set((list.data ?? []).map((n) => n.project_id).filter(Boolean) as string[])
+    const all = (projects.data ?? []).filter((p) => !p.archived || ids.has(p.id))
+    return all.sort((a, b) => Number(ids.has(b.id)) - Number(ids.has(a.id)) || a.name.localeCompare(b.name))
+  })()
+  const people = (() => {
+    const seen = new Map<string, { id: string; name: string }>()
+    for (const n of list.data ?? []) if (n.actor) seen.set(n.actor.id, { id: n.actor.id, name: n.actor.name })
+    return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name))
+  })()
   const unreadCount = (list.data ?? []).filter((n) => !n.read_at).length
 
   const run = async (fn: () => Promise<void>, ok?: string) => {
@@ -85,19 +113,46 @@ export default function Inbox() {
           <Icon name="filter" size={15} />
           <select value={kind} onChange={(e) => setKind(e.target.value as Kind)} aria-label="Filter by type">
             <option value="all">All types</option>
-            <option value="tasks">Tasks</option>
-            <option value="comments">Comments & mentions</option>
-            <option value="chat">Chat</option>
-            <option value="other">Projects, meetings & automations</option>
+            {(Object.keys(KIND_LABEL) as Exclude<Kind, 'all'>[]).map((k) => (
+              <option key={k} value={k}>
+                {KIND_LABEL[k]}
+              </option>
+            ))}
           </select>
         </label>
+        {(
+          <label className="pill-select">
+            <Icon name="folder" size={15} />
+            <select value={projectId} onChange={(e) => setProjectId(e.target.value)} aria-label="Filter by project">
+              <option value="all">All projects</option>
+              {projectOptions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {(
+          <label className="pill-select">
+            <Icon name="user" size={15} />
+            <select value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Filter by person">
+              <option value="all">From anyone</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="pop-anchor" ref={menuRef}>
           <button type="button" className="icon-btn" aria-label="Inbox options" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
             <Icon name="more" size={18} />
           </button>
           {menu && (
             <div className="dropdown pop-right" role="menu">
-              <button type="button" role="menuitem" className="dropdown-item" disabled={busy || unreadCount === 0 || tab === 'archived'} onClick={() => { setMenu(false); void run(() => notifications.markAllRead(), 'All marked as read') }}>
+              <button type="button" role="menuitem" className="dropdown-item" disabled={busy || unreadCount === 0 || tab === 'archived'} onClick={() => { setMenu(false); void run(async () => { await notifications.markAllRead(); const now = new Date().toISOString(); list.setData((d) => d?.map((x) => (x.read_at ? x : { ...x, read_at: now }))) }, 'All marked as read') }}>
                 <Icon name="check" size={15} /> Mark all as read
               </button>
               <button type="button" role="menuitem" className="dropdown-item" disabled={busy || tab === 'archived' || !(list.data ?? []).some((n) => n.read_at)} onClick={() => { setMenu(false); void run(() => extras.archiveNotifications((list.data ?? []).filter((n) => n.read_at).map((n) => n.id), true), 'Read items archived') }}>

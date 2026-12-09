@@ -31,6 +31,7 @@ export interface AppNotification {
   link: string
   task_id: string | null
   channel_id: string | null
+  project_id?: string | null
   read_at: string | null
   /** Archived from the Inbox (migration 017). */
   archived_at?: string | null

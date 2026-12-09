@@ -226,7 +226,7 @@ export function LogTimeModal({ task, date, presetTaskId, onClose, onSaved }: { t
             <label className="field">
               <span>How long</span>
               <input id="lt-duration" className="input" autoFocus value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="e.g. 1h 30m" required />
-              <small className={minutes ? 'muted' : 'text-danger'}>{duration ? (minutes ? `= ${formatHours(minutes)}` : 'Try 1h 30m, 1.5 or 45m') : 'Hours and minutes'}</small>
+              <small className={duration && !minutes ? 'text-danger' : 'muted'}>{duration ? (minutes ? `= ${formatHours(minutes)}` : 'Try 1h 30m, 1.5 or 45m') : 'Hours and minutes'}</small>
             </label>
             <label className="field">
               <span>Date</span>

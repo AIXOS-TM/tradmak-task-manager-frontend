@@ -5,28 +5,12 @@ import PageHeader from '../components/PageHeader'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, errorMessage } from '../lib/api'
 import { useTheme, type ThemeChoice } from '../lib/theme'
+import { client } from '../lib/api'
+import { loadAccountSettings, saveAccountSettings, type NotifyGroup, type NotifyPrefs, type Prefs } from '../lib/userSettings'
+import { useApi } from '../lib/useApi'
+import { formatDateTime, setDatePrefs } from '../utils/format'
 import { useApp, useAuth, useCurrentUser } from '../store/useApp'
 import '../styles/settings.css'
-
-// Notification preferences are not stored in the database yet, so they're kept on this device only.
-const NOTIFICATION_OPTIONS = [
-  { key: 'assigned', label: 'A task is assigned to me', desc: 'Get notified when someone gives you a task.' },
-  { key: 'due', label: 'Tasks due soon', desc: 'A reminder the day before a task is due.' },
-  { key: 'comments', label: 'Comments and mentions', desc: 'When someone comments on your tasks.' },
-  { key: 'ai', label: 'AI meeting action items', desc: 'When AI finds tasks for you in a meeting.' },
-] as const
-
-type NotifKey = (typeof NOTIFICATION_OPTIONS)[number]['key']
-const PREFS_KEY = 'tradmak.notificationPrefs'
-
-function loadPrefs(): Record<NotifKey, boolean> {
-  const defaults = { assigned: true, due: true, comments: true, ai: false }
-  try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') }
-  } catch {
-    return defaults
-  }
-}
 
 export default function Settings() {
   const currentUser = useCurrentUser()
@@ -36,7 +20,6 @@ export default function Settings() {
   const [role, setRole] = useState(currentUser.role)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [notif, setNotif] = useState<Record<NotifKey, boolean>>(loadPrefs)
   const [params, setParams] = useSearchParams()
   const isAdmin = workspaces.some((w) => w.member_role === 'owner' || w.member_role === 'admin')
   type STab = 'profile' | 'notifications' | 'appearance' | 'shortcuts' | 'organization'
@@ -67,20 +50,9 @@ export default function Settings() {
     }
   }
 
-  const toggle = (key: NotifKey, value: boolean) => {
-    setNotif((n) => {
-      const next = { ...n, [key]: value }
-      try {
-        localStorage.setItem(PREFS_KEY, JSON.stringify(next))
-      } catch {
-        // storage unavailable: keep the change for this session only
-      }
-      return next
-    })
-  }
 
   return (
-    <div className="page page-narrow">
+    <div className="page settings-page">
       <PageHeader
         crumbs={[{ label: 'Settings' }]}
         icon="settings"
@@ -143,6 +115,8 @@ export default function Settings() {
       </form>
       )}
 
+      {tab === 'profile' && <PreferencesCard />}
+      {tab === 'profile' && <PasswordCard />}
       {tab === 'appearance' && <Appearance />}
       {tab === 'shortcuts' && <Shortcuts />}
       {tab === 'organization' && (
@@ -161,28 +135,7 @@ export default function Settings() {
         </section>
       )}
 
-      {tab === 'notifications' && (
-      <section className="card settings-card">
-        <div className="settings-card-head">
-          <h2>Notifications</h2>
-          <p className="muted small">Saved on this device.</p>
-        </div>
-        <ul className="toggle-list">
-          {NOTIFICATION_OPTIONS.map((o) => (
-            <li key={o.key}>
-              <div>
-                <div className="strong">{o.label}</div>
-                <div className="muted small">{o.desc}</div>
-              </div>
-              <label className="switch">
-                <input type="checkbox" checked={notif[o.key]} onChange={(e) => toggle(o.key, e.target.checked)} aria-label={o.label} />
-                <span className="switch-track" />
-              </label>
-            </li>
-          ))}
-        </ul>
-      </section>
-      )}
+      {tab === 'notifications' && <NotificationsCard />}
     </div>
   )
 }
@@ -260,5 +213,200 @@ function Appearance() {
         ))}
       </div>
     </section>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Notifications: saved to the account; the server drops the kinds you turn off (024).
+// ---------------------------------------------------------------------------
+const NOTIFY_GROUPS: { key: NotifyGroup; label: string; desc: string }[] = [
+  { key: 'assigned', label: 'Tasks assigned to me', desc: 'Someone gives you a task.' },
+  { key: 'task_updates', label: 'Task updates', desc: 'Tasks you follow change or are completed, project updates, automations.' },
+  { key: 'comments', label: 'Comments and mentions', desc: 'Comments on your tasks and @mentions.' },
+  { key: 'chat', label: 'Chat', desc: 'Direct messages, @mentions and being added to channels.' },
+  { key: 'projects', label: 'Projects and messages', desc: 'Added to a project, new project messages and replies.' },
+  { key: 'meetings', label: 'Meetings', desc: 'Meeting notes are ready to review.' },
+  { key: 'time', label: 'Time', desc: 'Time-logging reminders and timesheet decisions.' },
+]
+
+function NotificationsCard() {
+  const { showToast } = useApp()
+  const settings = useApi(() => loadAccountSettings(), [])
+  const [saving, setSaving] = useState<NotifyGroup | null>(null)
+  const notify: NotifyPrefs = settings.data?.notify ?? {}
+  const toggle = async (key: NotifyGroup, on: boolean) => {
+    setSaving(key)
+    const next = { ...notify, [key]: on }
+    settings.setData((cur) => (cur ? { ...cur, notify: next } : cur))
+    try {
+      await saveAccountSettings({ notify: next })
+      showToast(on ? 'Turned on' : 'Turned off')
+    } catch (err) {
+      showToast(errorMessage(err), 'error')
+      settings.reload()
+    } finally {
+      setSaving(null)
+    }
+  }
+  return (
+    <section className="card settings-card">
+      <div className="settings-card-head">
+        <h2>Notifications</h2>
+        <p className="muted small">
+          {settings.data === null
+            ? 'Needs a database update: run database/migrations/024_prefs_messages.sql.'
+            : 'Saved to your account. Turned-off kinds never reach your Inbox or bell. Your own task reminders always arrive.'}
+        </p>
+      </div>
+      <ul className="toggle-list">
+        {NOTIFY_GROUPS.map((o) => (
+          <li key={o.key}>
+            <div>
+              <div className="strong">{o.label}</div>
+              <div className="muted small">{o.desc}</div>
+            </div>
+            <label className="switch">
+              <input type="checkbox" disabled={!settings.data || saving === o.key} checked={notify[o.key] !== false} onChange={(e) => void toggle(o.key, e.target.checked)} aria-label={o.label} />
+              <span className="switch-track" />
+            </label>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Preferences: time zone, date format, clock (saved to the account, used by every date in the app)
+// ---------------------------------------------------------------------------
+const ZONES = (() => {
+  try {
+    return (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? []
+  } catch {
+    return []
+  }
+})()
+
+function PreferencesCard() {
+  const { showToast, invalidate } = useApp()
+  const settings = useApi(() => loadAccountSettings(), [])
+  const [draft, setDraft] = useState<Prefs | null>(null)
+  const [saving, setSaving] = useState(false)
+  const current: Prefs = draft ?? settings.data?.prefs ?? {}
+  const set = (patch: Prefs) => setDraft({ ...current, ...patch })
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      await saveAccountSettings({ prefs: current })
+      setDatePrefs(current)
+      settings.setData((cur) => (cur ? { ...cur, prefs: current } : cur))
+      setDraft(null)
+      invalidate()
+      showToast('Preferences saved')
+    } catch (err) {
+      showToast(errorMessage(err), 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return (
+    <form className="card settings-card" onSubmit={save}>
+      <div className="settings-card-head">
+        <h2>Date and time</h2>
+        <p className="muted small">
+          {settings.data === null ? 'Needs a database update: run database/migrations/024_prefs_messages.sql.' : `How dates and times look for you. Example: ${formatDateTime(new Date().toISOString())}`}
+        </p>
+      </div>
+      <div className="settings-grid">
+        <label className="field">
+          <span>Time zone</span>
+          <select className="input" value={current.timeZone ?? ''} onChange={(e) => set({ timeZone: e.target.value })}>
+            <option value="">This device ({here})</option>
+            {ZONES.map((z) => (
+              <option key={z} value={z}>
+                {z.replace(/_/g, ' ')}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Date format</span>
+          <select className="input" value={current.dateFormat ?? 'auto'} onChange={(e) => set({ dateFormat: e.target.value as Prefs['dateFormat'] })}>
+            <option value="auto">Default (Dec 8)</option>
+            <option value="dmy">Day first (8 Dec)</option>
+            <option value="mdy">Month first (Dec 8)</option>
+            <option value="ymd">Year first (2026-12-08)</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>Clock</span>
+          <select className="input" value={current.clock ?? ''} onChange={(e) => set({ clock: e.target.value as Prefs['clock'] })}>
+            <option value="">Default</option>
+            <option value="12">12-hour (3:30 PM)</option>
+            <option value="24">24-hour (15:30)</option>
+          </select>
+        </label>
+      </div>
+      <div className="settings-actions">
+        <button type="submit" className="btn btn-primary" disabled={!draft || saving || !settings.data}>
+          {saving ? 'Saving…' : 'Save preferences'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Password (Supabase Auth)
+// ---------------------------------------------------------------------------
+function PasswordCard() {
+  const { showToast } = useApp()
+  const [pw, setPw] = useState('')
+  const [again, setAgain] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    if (pw.length < 8) return setError('Use at least 8 characters.')
+    if (pw !== again) return setError('The two passwords don’t match.')
+    setSaving(true)
+    setError(null)
+    try {
+      const { error: err } = await client().auth.updateUser({ password: pw })
+      if (err) throw err
+      setPw('')
+      setAgain('')
+      showToast('Password changed')
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <form className="card settings-card" onSubmit={save}>
+      <div className="settings-card-head">
+        <h2>Password</h2>
+        <p className="muted small">Change the password you sign in with.</p>
+      </div>
+      {error && <p className="form-error">{error}</p>}
+      <div className="settings-grid">
+        <label className="field">
+          <span>New password</span>
+          <input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} />
+        </label>
+        <label className="field">
+          <span>Repeat new password</span>
+          <input className="input" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} minLength={8} />
+        </label>
+      </div>
+      <div className="settings-actions">
+        <button type="submit" className="btn btn-primary" disabled={saving || !pw || !again}>
+          {saving ? 'Saving…' : 'Change password'}
+        </button>
+      </div>
+    </form>
   )
 }

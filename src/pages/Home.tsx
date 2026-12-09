@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import { DueDate, StatusBadge } from '../components/Badges'
@@ -12,6 +12,7 @@ import { usePermissions } from '../lib/permissions'
 import { useApi } from '../lib/useApi'
 import { useStars } from '../lib/useStars'
 import { useTimeChanges } from '../lib/useTimeChanges'
+import { loadHome, saveHome } from '../lib/userSettings'
 import { workItems } from '../lib/workItems'
 import { ActivityText } from './AdminActivity'
 import { useApp, useCurrentUser } from '../store/useApp'
@@ -44,16 +45,19 @@ function readLayout(uid: string): { order: WidgetId[]; hidden: WidgetId[] } {
 type Board = { id: string; name: string; order: WidgetId[]; hidden: WidgetId[] }
 type Boards = { boards: Board[]; active: string }
 const boardsKey = (uid: string) => `tt-home-boards:${uid}`
+/** Clean up saved boards (unknown widgets dropped, new widgets added); null if unusable. */
+function normalizeBoards(v: Boards | null | undefined): Boards | null {
+  if (!v?.boards?.length) return null
+  const boards = v.boards.map((b) => {
+    const order = (b.order ?? []).filter((w) => w in WIDGETS)
+    return { id: String(b.id), name: b.name || 'Dashboard', order: [...order, ...DEFAULT.filter((w) => !order.includes(w))], hidden: (b.hidden ?? []).filter((w) => w in WIDGETS) }
+  })
+  return { boards, active: boards.some((b) => b.id === v.active) ? v.active : boards[0].id }
+}
 function readBoards(uid: string): Boards {
   try {
-    const v = JSON.parse(localStorage.getItem(boardsKey(uid)) ?? 'null') as Boards | null
-    if (v?.boards?.length) {
-      const boards = v.boards.map((b) => {
-        const order = (b.order ?? []).filter((w) => w in WIDGETS)
-        return { id: b.id, name: b.name || 'Dashboard', order: [...order, ...DEFAULT.filter((w) => !order.includes(w))], hidden: (b.hidden ?? []).filter((w) => w in WIDGETS) }
-      })
-      return { boards, active: boards.some((b) => b.id === v.active) ? v.active : boards[0].id }
-    }
+    const v = normalizeBoards(JSON.parse(localStorage.getItem(boardsKey(uid)) ?? 'null') as Boards | null)
+    if (v) return v
   } catch {
     // fall through to the old single layout
   }
@@ -65,6 +69,7 @@ export default function Home() {
   const user = useCurrentUser()
   const { projectWorkspaces } = usePermissions()
   const manager = projectWorkspaces.length > 0
+  const { showToast } = useApp()
   const [state, setState] = useState(() => readBoards(user.id))
   const [editing, setEditing] = useState(false)
   const [boardMenu, setBoardMenu] = useState(false)
@@ -81,13 +86,42 @@ export default function Home() {
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
   }, [boardMenu, widgetMenu])
-  const save = (next: Boards) => {
-    setState(next)
+  // Dashboards are saved to the account (023) and copied in this browser so Home paints at once.
+  const remote = useRef<number | undefined>(undefined)
+  const writeLocal = (next: Boards) => {
     try {
       localStorage.setItem(boardsKey(user.id), JSON.stringify(next))
     } catch {
       // not remembered
     }
+  }
+  useEffect(() => {
+    let live = true
+    loadHome<Boards>().then(
+      (saved) => {
+        if (!live) return
+        const v = normalizeBoards(saved)
+        if (v) {
+          setState(v)
+          writeLocal(v)
+        } else if (localStorage.getItem(boardsKey(user.id))) {
+          // First time on the account: keep what this browser had.
+          void saveHome(readBoards(user.id)).catch(() => undefined)
+        }
+      },
+      () => undefined,
+    )
+    return () => {
+      live = false
+      window.clearTimeout(remote.current)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user.id])
+  const save = (next: Boards) => {
+    setState(next)
+    writeLocal(next)
+    window.clearTimeout(remote.current)
+    remote.current = window.setTimeout(() => void saveHome(next).catch(() => showToast('Couldn’t save your dashboard to your account', 'error')), 600)
   }
   const board = state.boards.find((b) => b.id === state.active) ?? state.boards[0]
   const layout = { order: board.order, hidden: board.hidden }
@@ -97,10 +131,16 @@ export default function Home() {
     save({ boards: [...state.boards, { id, name: `Dashboard ${state.boards.length + 1}`, order: DEFAULT, hidden: DEFAULT }], active: id })
     setEditing(true)
   }
+  const [renaming, setRenaming] = useState<string | null>(null)
   const renameBoard = () => {
     setBoardMenu(false)
-    const name = window.prompt('Dashboard name', board.name)?.trim()
+    setRenaming(board.name)
+  }
+  const saveName = (e: FormEvent) => {
+    e.preventDefault()
+    const name = (renaming ?? '').trim().slice(0, 60)
     if (name) save({ ...state, boards: state.boards.map((b) => (b.id === board.id ? { ...b, name } : b)) })
+    setRenaming(null)
   }
   const duplicateBoard = () => {
     setBoardMenu(false)
@@ -168,6 +208,21 @@ export default function Home() {
           </>
         }
       />
+
+      {renaming !== null && (
+        <form className="card home-rename" onSubmit={saveName}>
+          <label className="field">
+            <span>Dashboard name</span>
+            <input className="input" autoFocus value={renaming} maxLength={60} onChange={(e) => setRenaming(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setRenaming(null)} />
+          </label>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={!renaming.trim()}>
+            Save
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRenaming(null)}>
+            Cancel
+          </button>
+        </form>
+      )}
 
       {editing && (
         <div className="card home-editor">

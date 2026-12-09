@@ -82,9 +82,17 @@ export function useApi<T>(fetcher: () => Promise<T>, deps: DependencyList, enabl
   }, [key, depsKey, enabled, cacheKey, persist])
 
   // An explicit reload always asks the server (never a shared / reused result).
+  // After a save the server can take a moment before reads see it, so check once more shortly after.
+  const again = useRef(0)
+  useEffect(() => () => window.clearTimeout(again.current), [])
   const reload = useCallback(() => {
     resetShared()
     setNonce((n) => n + 1)
+    window.clearTimeout(again.current)
+    again.current = window.setTimeout(() => {
+      resetShared()
+      setNonce((n) => n + 1)
+    }, 1500)
   }, [])
   const setData = useCallback(
     (update: (current: T | undefined) => T | undefined) =>

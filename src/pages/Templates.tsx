@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import { TemplateCard, UseTemplateModal } from '../components/Templates'
 import { api, errorMessage } from '../lib/api'
 import { usePermissions } from '../lib/permissions'
+import { NoAccess } from './Clients'
 import { BUILT_IN_TEMPLATES, NEEDS_018, templatesByCategory, scheduleText, templates, WEEKDAYS, type Frequency, type ProjectTemplate } from '../lib/templates'
 import type { Priority } from '../lib/types'
 import { useApi } from '../lib/useApi'
@@ -22,6 +23,7 @@ export default function Templates() {
   const { projectWorkspaces } = usePermissions()
   const manager = projectWorkspaces.length > 0
   const [tab, setTab] = useState<Tab>(manager ? 'projects' : 'tasks')
+  if (!manager) return <NoAccess what="Templates" />
   return (
     <div className="page page-wide">
       <PageHeader

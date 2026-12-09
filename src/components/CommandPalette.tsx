@@ -109,7 +109,9 @@ function Palette({ onClose }: { onClose: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, projects.data, people.data, tasks.data, manager, admin])
 
-  useEffect(() => setActive(0), [q])
+  useEffect(() => {
+    setActive(0)
+  }, [q])
   useEffect(() => {
     listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [active])

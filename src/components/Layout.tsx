@@ -5,6 +5,9 @@ import { desktopEnabled, desktopSupported, disableDesktop, enableDesktop, notifi
 import { openSearch } from '../lib/search'
 import { useTheme } from '../lib/theme'
 import { useApi } from '../lib/useApi'
+import { loadAccountSettings } from '../lib/userSettings'
+import { AskAiButton, AutomationsButton } from './TopbarPanels'
+import { getDatePrefs, setDatePrefs } from '../utils/format'
 import { useApp, useAuth, useCurrentUser } from '../store/useApp'
 import { daysUntil, timeAgo } from '../utils/format'
 import Avatar from './Avatar'
@@ -20,7 +23,7 @@ import TaskPanel from './TaskPanel'
 import { isMyWorkPath } from './MyWorkHeader'
 import '../styles/work-items.css'
 
-type NavEntry = { to: string; label: string; icon: IconName; adminOnly?: boolean; managerOnly?: boolean; sub?: { to: string; label: string }[]; action?: JumpMode }
+type NavEntry = { to: string; label: string; icon: IconName; adminOnly?: boolean; managerOnly?: boolean; sub?: { to: string; label: string; managerOnly?: boolean }[]; action?: JumpMode }
 // Grouped like Teamwork: your own work first, then Manage / Collaborate / Plan & insights.
 const NAV_GROUPS: { id: string; title?: string; items: NavEntry[] }[] = [
   {
@@ -56,7 +59,7 @@ const NAV_GROUPS: { id: string; title?: string; items: NavEntry[] }[] = [
           { to: '/time?tab=mine', label: 'My timesheet' },
           { to: '/time?tab=team', label: 'Company timesheet' },
           { to: '/time?tab=entries', label: 'All time' },
-          { to: '/time?tab=approvals', label: 'Approvals' },
+          { to: '/time?tab=approvals', label: 'Approvals', managerOnly: true },
         ],
       },
       {
@@ -70,7 +73,7 @@ const NAV_GROUPS: { id: string; title?: string; items: NavEntry[] }[] = [
           { to: '/tasks?view=completed', label: 'Completed tasks' },
         ],
       },
-      { to: '/templates', label: 'Templates', icon: 'layers' },
+      { to: '/templates', label: 'Templates', icon: 'layers', managerOnly: true },
       { to: '/clients', label: 'Clients', icon: 'briefcase', managerOnly: true },
       {
         to: '/people',
@@ -123,6 +126,7 @@ const NAV_GROUPS: { id: string; title?: string; items: NavEntry[] }[] = [
         to: '/finance',
         label: 'Finance',
         icon: 'briefcase',
+        managerOnly: true,
         sub: [
           { to: '/finance?tab=budgets', label: 'Budgets' },
           { to: '/finance?tab=rates', label: 'Rates' },
@@ -206,7 +210,10 @@ export default function Layout() {
     if (!item.sub || window.innerWidth <= 960) return
     const r = el.getBoundingClientRect()
     const h = item.sub.length * 40 + 16
-    setFlyout({ item, top: Math.max(48, Math.min(r.top - 8, window.innerHeight - h - 8)), left: r.right - 15 })
+    // Like Teamwork: just past the sidebar's edge (overlapping it by 15px; collapsed, right beside it).
+    const side = el.closest('.sidebar')?.getBoundingClientRect()
+    const left = side ? side.right - (document.querySelector('.side-collapsed') ? 0 : 15) : r.right - 15
+    setFlyout({ item, top: Math.max(48, Math.min(r.top - 8, window.innerHeight - h - 8)), left })
   }
   const closeFlyout = () => {
     window.clearTimeout(flyTimer.current)
@@ -217,6 +224,25 @@ export default function Layout() {
   const { showToast } = useApp()
   const isAdminAnywhere = workspaces.some((w) => w.member_role === 'owner' || w.member_role === 'admin')
   const isManagerAnywhere = isAdminAnywhere || workspaces.some((w) => w.member_role === 'manager')
+
+  // Date / time preferences saved to the account (Settings → Profile); applied once per sign-in.
+  const { invalidate: refreshAll } = useApp()
+  useEffect(() => {
+    let live = true
+    loadAccountSettings().then(
+      (acc) => {
+        if (!live || !acc) return
+        if (JSON.stringify(acc.prefs) !== JSON.stringify(getDatePrefs())) {
+          setDatePrefs(acc.prefs)
+          refreshAll()
+        }
+      },
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [currentUser.id, refreshAll])
 
   // Existing users who just accepted an email invite: tell them where they are now.
   const announced = useRef(0)
@@ -247,8 +273,18 @@ export default function Layout() {
   const inbox = useApi(() => notifications.list(), [], true, { cache: 'notifications', persist: true })
   const reloadInbox = inbox.reload
   useEffect(() => {
-    window.addEventListener(NOTIFICATIONS_CHANGED, reloadInbox)
-    return () => window.removeEventListener(NOTIFICATIONS_CHANGED, reloadInbox)
+    // Reads can lag a few seconds behind a save on this server, so look again after 5s too.
+    let late: number | undefined
+    const onChange = () => {
+      reloadInbox()
+      window.clearTimeout(late)
+      late = window.setTimeout(reloadInbox, 5000)
+    }
+    window.addEventListener(NOTIFICATIONS_CHANGED, onChange)
+    return () => {
+      window.removeEventListener(NOTIFICATIONS_CHANGED, onChange)
+      window.clearTimeout(late)
+    }
   }, [reloadInbox])
   const inboxUnread = (inbox.data ?? []).filter((n) => !n.read_at).length
   const projects = useApi(() => api.projects(), [], true, { cache: 'projects', persist: true })
@@ -271,11 +307,13 @@ export default function Layout() {
         </div>
         <div className="topbar-actions">
           <TimerButton />
+          <Notifications />
           <NavLink to="/chat" className="icon-btn" title="Chat" aria-label="Chat">
             <Icon name="message" />
           </NavLink>
           <HelpMenu />
-          <Notifications />
+          <AutomationsButton />
+          <AskAiButton />
           <UserMenu onSignOut={() => void signOut()} isAdmin={isAdminAnywhere} />
         </div>
       </header>
@@ -294,7 +332,9 @@ export default function Layout() {
 
         <nav className="sidebar-nav" onClick={() => setNavOpen(false)}>
           {NAV_GROUPS.map((g) => {
-            const items = g.items.filter((item) => (!item.adminOnly || isAdminAnywhere) && (!item.managerOnly || isManagerAnywhere))
+            const items = g.items
+              .filter((item) => (!item.adminOnly || isAdminAnywhere) && (!item.managerOnly || isManagerAnywhere))
+              .map((item) => (item.sub && !isManagerAnywhere ? { ...item, sub: item.sub.filter((s) => !s.managerOnly) } : item))
             if (items.length === 0) return null
             return (
               <div key={g.id} className="nav-group">
@@ -630,7 +670,7 @@ function Notifications() {
         }}
         aria-label={unread ? `Notifications (${unread} unread)` : 'Notifications'} aria-expanded={open}>
         <Icon name="bell" />
-        {unread > 0 ? <span className="notif-count">{unread > 99 ? '99+' : unread}</span> : remindersNew > 0 && <span className="notif-dot" />}
+        {unread > 0 && <span className="notif-count">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
         <div className="notif-drawer" role="dialog" aria-label="Notifications">

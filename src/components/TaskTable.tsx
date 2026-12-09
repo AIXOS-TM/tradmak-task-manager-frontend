@@ -47,6 +47,8 @@ export default function TaskTable({
   customFields,
   fieldValues,
   emptyText = 'No tasks match these filters.',
+  initialStatus = 'open',
+  hideSearch = false,
 }: {
   tasks: Task[]
   /** Remembers the chosen columns per place (e.g. "all-tasks", "project"). */
@@ -57,6 +59,10 @@ export default function TaskTable({
   customFields?: CustomField[]
   fieldValues?: Map<string, Map<string, string>>
   emptyText?: string
+  /** Starting status filter (Completed tasks starts with "Any status"). */
+  initialStatus?: 'open' | 'all' | TaskStatus
+  /** The page already has its own search box. */
+  hideSearch?: boolean
 }) {
   const { openTask } = useApp()
   const me = useCurrentUser()
@@ -70,7 +76,7 @@ export default function TaskTable({
   const [showCols, setShowCols] = useState(false)
 
   const [q, setQ] = useState('')
-  const [status, setStatus] = useState<'open' | 'all' | TaskStatus>('open')
+  const [status, setStatus] = useState<'open' | 'all' | TaskStatus>(initialStatus)
   const [who, setWho] = useState<'all' | 'me' | 'none' | string>('all')
   const [priority, setPriority] = useState<'all' | Priority>('all')
   const [due, setDue] = useState<DueFilter>('all')
@@ -182,10 +188,12 @@ export default function TaskTable({
   return (
     <div className="wt-wrap">
       <div className="table-toolbar">
-        <label className="table-search">
-          <Icon name="search" size={15} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks…" aria-label="Search tasks" />
-        </label>
+        {!hideSearch && (
+          <label className="table-search">
+            <Icon name="search" size={15} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks…" aria-label="Search tasks" />
+          </label>
+        )}
         <select className="input input-sm" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Status">
           <option value="open">Not done</option>
           <option value="all">Any status</option>

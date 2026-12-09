@@ -7,6 +7,8 @@ import Icon from '../components/Icon'
 import PageHeader from '../components/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import { api } from '../lib/api'
+import { usePermissions } from '../lib/permissions'
+import { NoAccess } from './Clients'
 import { extras, formatHours, NEEDS_017 } from '../lib/extras'
 import type { Project, Task, UserRef } from '../lib/types'
 import { useApi } from '../lib/useApi'
@@ -40,6 +42,8 @@ function downloadCsv(name: string, rows: (string | number)[][]) {
 export default function Reports() {
   const [params, setParams] = useSearchParams()
   const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'projects') as Tab
+  const { projectWorkspaces } = usePermissions()
+  if (projectWorkspaces.length === 0) return <NoAccess what="Reports" />
   return (
     <div className="page">
       <PageHeader crumbs={[{ label: 'Reports' }]} icon="barChart" title="Reports" tabs={TABS.map((t) => ({ ...t, onClick: () => setParams(t.id === 'projects' ? {} : { tab: t.id }, { replace: true }) }))} active={tab} />
@@ -90,7 +94,7 @@ function ProjectHealth() {
         </div>
       </div>
       <div className="tw-toolbar">
-        <span className="muted small">{rows.length} active projects</span>
+        <span className="muted small">{rows.length} project{rows.length === 1 ? '' : 's'} · {rows.length - counts.completed} active, {counts.completed} completed</span>
         <CsvButton onClick={() => downloadCsv('project-health', [['Project', 'Client', 'Health', 'Owner', 'Due', 'Tasks', 'Done', 'Open', 'Late', 'Progress %'], ...rows.map(({ p, late, pct }) => [p.name, p.client?.name ?? '', PROJECT_STATUS_LABELS[p.status], p.owner?.name ?? '', p.due_date ?? '', p.task_count, p.done_count, p.open_count, late, pct])])} />
       </div>
       <div className="card wt-card">
@@ -202,7 +206,7 @@ function TimeReport() {
                   <td className="num">{formatHours(r.billable)}</td>
                   <td>
                     <div className="progress">
-                      <span style={{ width: `${total ? Math.round((r.all / total) * 100) : 0}%` }} />
+                      <span style={{ width: `${total ? Math.round((r.all / total) * 100) : 0}%`, background: by === 'person' ? 'var(--accent)' : r.color ?? 'var(--accent)' }} />
                     </div>
                   </td>
                   <td className="muted small">

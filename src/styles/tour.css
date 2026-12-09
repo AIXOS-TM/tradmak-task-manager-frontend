@@ -462,3 +462,8 @@
     transition: none;
   }
 }
+
+/* Leave room under the page so the Getting started pill never covers a button (e.g. Reply). */
+body:has(.checklist-pill) .page {
+  padding-bottom: 84px;
+}

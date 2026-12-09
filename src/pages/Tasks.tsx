@@ -99,7 +99,7 @@ export default function Tasks() {
       ) : view === 'board' ? (
         <BoardView project={null} tasks={boardState} />
       ) : view === 'table' || view === 'completed' ? (
-        <TaskTable tasks={filtered} storageKey={view === 'completed' ? 'all-tasks-done' : 'all-tasks'} emptyText={view === 'completed' ? 'No completed tasks yet.' : 'No tasks match these filters.'} />
+        <TaskTable tasks={filtered} storageKey={view === 'completed' ? 'all-tasks-done' : 'all-tasks'} emptyText={view === 'completed' ? 'No completed tasks yet.' : 'No tasks match these filters.'} initialStatus={view === 'completed' ? 'all' : 'open'} hideSearch key={view} />
       ) : filtered.length === 0 ? (
         <div className="card">
           <EmptyState icon="tasks" title="No tasks here" text={needle || mine ? 'Try clearing the search or showing everyone’s tasks.' : 'Tasks in your projects show up here.'} />

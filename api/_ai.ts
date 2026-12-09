@@ -163,7 +163,8 @@ export function clean(raw: unknown, people: Person[]): { summary: string; items:
 
 interface Provider {
   model: string
-  call(system: string, user: string): Promise<{ text: string; truncated: boolean } | Response>
+  /** fast: skip the model's "thinking" step where that is possible (short chat answers). */
+  call(system: string, user: string, opts?: { fast?: boolean }): Promise<{ text: string; truncated: boolean } | Response>
 }
 
 export function pickProvider(): Provider | null {
@@ -191,14 +192,16 @@ async function providerError(name: string, envName: string, res: Response): Prom
 function geminiProvider(key: string, model: string): Provider {
   return {
     model,
-    async call(system, user) {
+    async call(system, user, opts) {
+      // Flash models can turn thinking off entirely, which cuts a chat answer from ~20s to a few seconds.
+      const noThinking = opts?.fast && /flash/i.test(model)
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
         headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: 'user', parts: [{ text: user }] }],
-          generationConfig: { responseMimeType: 'application/json' },
+          generationConfig: { responseMimeType: 'application/json', ...(noThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },
         }),
       })
       if (!res.ok) return providerError('Gemini', 'GEMINI_API_KEY', res)

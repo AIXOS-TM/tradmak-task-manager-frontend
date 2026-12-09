@@ -103,7 +103,7 @@ export default function Projects() {
         crumbs={[{ label: 'Projects' }]}
         icon="folder"
         title="Projects"
-        tabs={[{ id: 'list', label: 'List' }, { id: 'templates', label: 'Templates', to: '/templates' }]}
+        tabs={[{ id: 'list', label: 'List' }, { id: 'templates', label: 'Templates', to: '/templates', hidden: !canCreate }]}
         active="list"
         right={
           <>

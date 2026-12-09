@@ -6,7 +6,7 @@ import { NEEDS_019, power, reminderPresets, TAG_COLORS, type Tag } from '../lib/
 import type { Task } from '../lib/types'
 import { useApi } from '../lib/useApi'
 import { useApp, useCurrentUser } from '../store/useApp'
-import { formatShortDate } from '../utils/format'
+import { formatShortDate, formatMoment } from '../utils/format'
 import Avatar from './Avatar'
 import { DueDate } from './Badges'
 import Icon from './Icon'
@@ -210,7 +210,7 @@ export function ReminderField({ task }: { task: Task }) {
       setOpen(false)
       setCustom('')
       list.reload()
-      showToast(`I'll remind you ${at.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`)
+      showToast(`I'll remind you ${formatMoment(at, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`)
     } catch (err) {
       showToast(errorMessage(err), 'error')
     }
@@ -220,7 +220,7 @@ export function ReminderField({ task }: { task: Task }) {
     <div className="reminder-field" ref={ref}>
       {pending.map((r) => (
         <span key={r.id} className="chip chip-sm">
-          <Icon name="bell" size={11} /> {new Date(r.remind_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+          <Icon name="bell" size={11} /> {formatMoment(r.remind_at, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
           <button type="button" className="tag-x" aria-label="Remove reminder" onClick={() => void power.deleteReminder(r.id).then(list.reload, (e) => showToast(errorMessage(e), 'error'))}>
             <Icon name="x" size={10} />
           </button>

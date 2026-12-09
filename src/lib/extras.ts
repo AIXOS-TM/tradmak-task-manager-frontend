@@ -76,21 +76,61 @@ async function taskTime(taskId: string): Promise<TimeEntry[] | null> {
 
 type TimeInput = { work_date: string; minutes: number; note?: string; billable?: boolean; task_id?: string | null; project_id?: string | null }
 
+/**
+ * Your own time in a week you have submitted (or that was approved) is locked until the
+ * timesheet is withdrawn or re-opened. The database enforces this too (migration 025);
+ * checking here gives a clear message straight away.
+ */
+async function assertWeekOpen(workDate: string | undefined, projectId: string | null | undefined): Promise<void> {
+  if (!workDate) return
+  const d = new Date(`${workDate}T00:00:00Z`)
+  const earliest = new Date(d.getTime() - 6 * 86400_000).toISOString().slice(0, 10)
+  let q = client().from('timesheets').select('status, week_start, workspace_id').eq('user_id', await me()).in('status', ['submitted', 'approved']).gte('week_start', earliest).lte('week_start', workDate)
+  if (projectId) {
+    const p = await client().from('projects').select('workspace_id').eq('id', projectId).maybeSingle()
+    const ws = (p.data as { workspace_id?: string } | null)?.workspace_id
+    if (ws) q = q.eq('workspace_id', ws)
+  }
+  const res = await q.limit(1)
+  if (res.error) return // timesheets not set up yet: nothing to lock
+  const row = (res.data as { status: string }[] | null)?.[0]
+  if (row) {
+    throw new ApiError(
+      409,
+      row.status === 'approved'
+        ? "This week's timesheet is approved and locked. Ask a manager to re-open it."
+        : "You've submitted this week's timesheet. Withdraw it on Time → Timesheets to change its time.",
+    )
+  }
+}
+
 async function logTime(input: TimeInput): Promise<void> {
   if (!(input.minutes >= 1 && input.minutes <= 1440)) throw new ApiError(400, 'Enter between 1 minute and 24 hours.')
+  await assertWeekOpen(input.work_date, input.project_id)
   const res = await client().from('time_entries').insert({ user_id: await me(), ...input, note: input.note?.trim() ?? '' })
   need(res.error)
   check(res, 'log this time')
   timeChanged()
 }
 
+async function ownEntry(id: string): Promise<{ work_date: string; project_id: string | null } | null> {
+  const res = await client().from('time_entries').select('work_date, project_id, user_id').eq('id', id).maybeSingle()
+  const row = res.data as { work_date: string; project_id: string | null; user_id: string } | null
+  return row && row.user_id === (await me()) ? row : null
+}
+
 async function updateTime(id: string, patch: Partial<TimeInput>): Promise<void> {
+  const before = await ownEntry(id)
+  if (before) await assertWeekOpen(before.work_date, before.project_id)
+  if (patch.work_date) await assertWeekOpen(patch.work_date, patch.project_id ?? before?.project_id)
   const rows = check<{ id: string }[]>(await client().from('time_entries').update(patch).eq('id', id).select('id'), 'change this time entry')
   if (rows.length === 0) throw new ApiError(403, 'You can only change your own time.')
   timeChanged()
 }
 
 async function deleteTime(id: string): Promise<void> {
+  const before = await ownEntry(id)
+  if (before) await assertWeekOpen(before.work_date, before.project_id)
   const rows = check<{ id: string }[]>(await client().from('time_entries').delete().eq('id', id).select('id'), 'delete this time entry')
   if (rows.length === 0) throw new ApiError(403, 'You can only delete your own time.')
   timeChanged()
@@ -246,6 +286,13 @@ async function rules(projectId: string): Promise<AutomationRule[] | null> {
   return check<AutomationRule[]>(res, 'load automations')
 }
 
+/** Every automation I can see, across projects (for the top-bar Automations panel). */
+async function allRules(): Promise<AutomationRule[] | null> {
+  const res = await client().from('automation_rules').select('*').order('created_at', { ascending: false }).limit(500)
+  if (isMissing(res.error)) return null
+  return check<AutomationRule[]>(res, 'load automations')
+}
+
 async function saveRule(r: Omit<AutomationRule, 'id' | 'run_count' | 'last_run_at'> & { id?: string }): Promise<void> {
   const { id, ...body } = r
   const res = id ? await client().from('automation_rules').update(body).eq('id', id) : await client().from('automation_rules').insert(body)
@@ -319,7 +366,7 @@ export const extras = {
   timer, startTimer, stopTimer,
   budget, saveBudget, deleteBudget,
   fields, saveField, deleteField, fieldValues, setFieldValue,
-  rules, saveRule, deleteRule,
+  rules, allRules, saveRule, deleteRule,
   projectFiles,
   archiveNotifications, markUnread,
 }

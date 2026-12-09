@@ -10,7 +10,8 @@ import { errorMessage } from '../lib/api'
 import { extras, formatHours, localDate, NEEDS_017, type TimeEntry } from '../lib/extras'
 import { NEEDS_020, org, type Timesheet } from '../lib/org'
 import { usePermissions } from '../lib/permissions'
-import { useApi } from '../lib/useApi'
+import { NoAccess } from './Clients'
+import { useApi, type ApiState } from '../lib/useApi'
 import { useTimeChanges } from '../lib/useTimeChanges'
 import { useApp, useAuth, useCurrentUser } from '../store/useApp'
 import '../styles/extras.css'
@@ -44,6 +45,9 @@ export default function Time({ personal = false }: { personal?: boolean }) {
 
   const entries = useApi(() => extras.timeEntries({ from, to, who: tab === 'team' ? 'all' : 'me' }), [from, to, tab])
   useTimeChanges(entries.reload)
+  const sheets = useApi(() => org.myTimesheets(), [])
+  // A week that's waiting for approval or approved can't be changed (withdraw it first).
+  const weekSheet = (sheets.data ?? []).find((t) => t.week_start === from && (t.status === 'submitted' || t.status === 'approved'))
   const [thisMonday] = useState(() => localDate(monday(new Date())))
   const thisWeek = thisMonday === from
 
@@ -64,7 +68,7 @@ export default function Time({ personal = false }: { personal?: boolean }) {
           icon="clock"
           title="Time"
           active={tab}
-          tabs={(['mine', ...(manager ? ['team'] : []), 'entries', 'approvals'] as Tab[]).map((t) => ({ id: t, label: t === 'mine' ? 'My timesheet' : t === 'team' ? 'Company timesheet' : t === 'entries' ? 'All time' : 'Approvals', onClick: () => setTab(t) }))}
+          tabs={(['mine', ...(manager ? ['team'] : []), 'entries', ...(projectWorkspaces.length > 0 ? ['approvals'] : [])] as Tab[]).map((t) => ({ id: t, label: t === 'mine' ? 'My timesheet' : t === 'team' ? 'Company timesheet' : t === 'entries' ? 'All time' : 'Approvals', onClick: () => setTab(t) }))}
           right={
             <>
             <button type="button" className="btn btn-primary" onClick={() => setLogging({})}>
@@ -78,7 +82,7 @@ export default function Time({ personal = false }: { personal?: boolean }) {
       )}
 
       {tab === 'approvals' ? (
-        <Approvals manager={projectWorkspaces.length > 0} />
+        projectWorkspaces.length > 0 ? <Approvals manager /> : <NoAccess what="timesheet approvals" />
       ) : (
       <>
       <div className="time-bar">
@@ -122,13 +126,13 @@ export default function Time({ personal = false }: { personal?: boolean }) {
           <LoadingState label="Loading time…" />
         </div>
       ) : tab === 'mine' ? (
-        <WeekGrid entries={entries.data} days={days} rowOf={(e) => ({ key: e.task_id ?? `p:${e.project_id ?? '-'}`, label: e.task?.title ?? (e.project ? `${e.project.name} (general)` : 'General work'), sub: e.task ? e.project?.name : undefined, color: e.project?.color, taskId: e.task_id ?? undefined })} onCell={(date, taskId) => setLogging({ date, taskId })} empty="No time logged this week. Click “Log time”, or start the timer (⏱) at the top." />
+        <WeekGrid entries={entries.data} days={days} rowOf={(e) => ({ key: e.task_id ?? `p:${e.project_id ?? '-'}`, label: e.task?.title ?? (e.project ? `${e.project.name} (general)` : 'General work'), sub: e.task ? e.project?.name : undefined, color: e.project?.color, taskId: e.task_id ?? undefined })} onCell={weekSheet ? undefined : (date, taskId) => setLogging({ date, taskId })} empty="No time logged this week. Click “Log time”, or start the timer (⏱) at the top." />
       ) : tab === 'team' ? (
         <WeekGrid entries={entries.data} days={days} rowOf={(e) => ({ key: e.user_id, label: e.user?.name ?? 'Someone', person: e.user })} empty="Nobody on your projects logged time this week." />
       ) : (
-        <EntryList entries={entries.data} />
+        <EntryList entries={entries.data} locked={!!weekSheet} />
       )}
-      {tab === 'mine' && entries.data && <SubmitWeek weekStart={from} minutes={entries.data.reduce((n, e) => n + e.minutes, 0)} />}
+      {tab === 'mine' && entries.data && <SubmitWeek weekStart={from} minutes={entries.data.reduce((n, e) => n + e.minutes, 0)} mine={sheets} />}
       </>
       )}
 
@@ -222,7 +226,8 @@ function WeekGrid({ entries, days, rowOf, onCell, empty }: { entries: TimeEntry[
   )
 }
 
-function EntryList({ entries }: { entries: TimeEntry[] }) {
+/** locked: your own week is submitted or approved, so your entries can't be deleted. */
+function EntryList({ entries, locked = false }: { entries: TimeEntry[]; locked?: boolean }) {
   const me = useCurrentUser()
   const { showToast } = useApp()
   const [busy, setBusy] = useState<string | null>(null)
@@ -278,7 +283,7 @@ function EntryList({ entries }: { entries: TimeEntry[] }) {
                 </td>
                 <td className="ts-note">{e.note || <span className="muted">—</span>}</td>
                 <td>
-                  {e.user_id === me.id && (
+                  {e.user_id === me.id && !locked && (
                     <button
                       type="button"
                       className="icon-btn"
@@ -310,10 +315,9 @@ function EntryList({ entries }: { entries: TimeEntry[] }) {
 }
 
 /** "Submit week for approval" under My timesheet, with the week's current status. */
-function SubmitWeek({ weekStart, minutes }: { weekStart: string; minutes: number }) {
+function SubmitWeek({ weekStart, minutes, mine }: { weekStart: string; minutes: number; mine: ApiState<Timesheet[] | null> }) {
   const { workspaces } = useAuth()
   const { showToast } = useApp()
-  const mine = useApi(() => org.myTimesheets(), [])
   const [ws, setWs] = useState(workspaces[0]?.id ?? '')
   const [busy, setBusy] = useState(false)
   if (mine.data === null || !ws) return null
@@ -463,9 +467,10 @@ function Approvals({ manager }: { manager: boolean }) {
                   </td>
                   <td className="muted small">{new Date(t.submitted_at).toLocaleDateString()}</td>
                   <td className="approvals-actions">
-                    {scope === 'team' && t.status === 'submitted' && (
+                    {scope === 'team' && t.user_id === me.id && <span className="muted small" title="Another manager or an admin decides on your week">Your week</span>}
+                    {scope === 'team' && t.user_id !== me.id && t.status === 'submitted' && (
                       <>
-                        <button type="button" className="btn btn-primary btn-sm" disabled={busy === t.id || t.user_id === me.id} title={t.user_id === me.id ? 'Ask another manager or an admin' : undefined} onClick={() => void decide(t, 'approved')}>
+                        <button type="button" className="btn btn-primary btn-sm" disabled={busy === t.id} onClick={() => void decide(t, 'approved')}>
                           Approve
                         </button>
                         <button type="button" className="btn btn-ghost btn-sm" disabled={busy === t.id} onClick={() => void decide(t, 'rejected')}>
@@ -473,7 +478,7 @@ function Approvals({ manager }: { manager: boolean }) {
                         </button>
                       </>
                     )}
-                    {scope === 'team' && t.status !== 'submitted' && (
+                    {scope === 'team' && t.user_id !== me.id && t.status !== 'submitted' && (
                       <button type="button" className="btn btn-ghost btn-sm" disabled={busy === t.id} onClick={() => void decide(t, 'submitted')}>
                         Re-open
                       </button>

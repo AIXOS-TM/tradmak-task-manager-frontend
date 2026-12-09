@@ -13,7 +13,12 @@ if (!supabaseUrl || !supabaseAnonKey) {
 /** null until the env vars are set; the login page then explains what is missing. */
 export const supabase =
   supabaseUrl && supabaseAnonKey
-    ? createClient(supabaseUrl, supabaseAnonKey, { db: { schema: 'taskapp' } })
+    ? createClient(supabaseUrl, supabaseAnonKey, {
+        db: { schema: 'taskapp' },
+        // Never let the browser (or a proxy) answer a read from its HTTP cache: after a save the
+        // next read must see the change.
+        global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) },
+      })
     : null
 
 /**

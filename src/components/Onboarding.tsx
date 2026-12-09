@@ -114,7 +114,9 @@ const ROLE_POINTS: Record<TourRole, string[]> = {
 
 function WelcomeCard({ name, role, onStart, onSkip }: { name: string; role: TourRole; onStart: () => void; onSkip: () => void }) {
   const startRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => startRef.current?.focus(), [])
+  useEffect(() => {
+    startRef.current?.focus()
+  }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onSkip()
     document.addEventListener('keydown', onKey)

@@ -2,9 +2,11 @@
 // Automations and Fields (custom fields). Managers edit; everyone on the project can look.
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../lib/api'
+import { finance } from '../lib/finance'
 import { extras, formatHours, localDate, NEEDS_017, type ActionKind, type Budget, type CustomField, type FieldKind, type TriggerKind } from '../lib/extras'
 import type { Milestone, Project, Task } from '../lib/types'
 import { useApi } from '../lib/useApi'
+import { useDefaultCurrency } from '../lib/useDefaultCurrency'
 import { useTimeChanges } from '../lib/useTimeChanges'
 import { ActivityText } from '../pages/AdminActivity'
 import { useApp } from '../store/useApp'
@@ -338,6 +340,9 @@ export function ProjectFinance({ project, manager }: { project: Project; manager
   const budget = useApi(() => extras.budget(project.id), [project.id], manager)
   const time = useApi(() => extras.timeEntries({ from: '2000-01-01', to: '2999-12-31', projectId: project.id }), [project.id], manager)
   useTimeChanges(time.reload)
+  // Money budgets count time like invoices do (each person's rate, else the budget's) + billable expenses (021).
+  const rates = useApi(() => finance.rates(project.workspace_id).catch(() => null), [project.workspace_id], manager)
+  const spent = useApi(() => finance.expenses().catch(() => null), [project.id], manager)
   const [editing, setEditing] = useState(false)
   if (!manager) return <div className="card"><EmptyState icon="lock" title="Only managers see the budget" text="Ask an admin or manager of this project." /></div>
   if (budget.data === undefined && !budget.loading && !budget.error) return <NotSetUp what="Budgets" />
@@ -348,7 +353,10 @@ export function ProjectFinance({ project, manager }: { project: Project; manager
   const entries = time.data
   const minutes = entries.reduce((n, e) => n + e.minutes, 0)
   const billable = entries.filter((e) => e.billable).reduce((n, e) => n + e.minutes, 0)
-  const used = b ? (b.kind === 'hours' ? minutes / 60 : (billable / 60) * (b.hourly_rate ?? 0)) : 0
+  const rateOf = new Map((rates.data ?? []).map((r) => [r.user_id, r.billable_rate]))
+  const timeMoney = entries.filter((e) => e.billable).reduce((n, e) => n + (e.minutes / 60) * (rateOf.get(e.user_id) ?? b?.hourly_rate ?? 0), 0)
+  const expenseMoney = (spent.data ?? []).filter((x) => x.project_id === project.id && x.billable).reduce((n, x) => n + x.amount, 0)
+  const used = b ? (b.kind === 'hours' ? minutes / 60 : timeMoney + expenseMoney) : 0
   const pct = b ? Math.round((used / b.amount) * 100) : 0
   const money = (n: number) => (b ? new Intl.NumberFormat(undefined, { style: 'currency', currency: b.currency, maximumFractionDigits: 0 }).format(n) : '')
   const fmt = (n: number) => (b?.kind === 'hours' ? `${Math.round(n * 10) / 10}h` : money(n))
@@ -371,6 +379,7 @@ export function ProjectFinance({ project, manager }: { project: Project; manager
       ) : editing ? (
         <BudgetForm
           projectId={project.id}
+          workspaceId={project.workspace_id}
           existing={b}
           onCancel={() => setEditing(false)}
           onSaved={() => {
@@ -416,7 +425,7 @@ export function ProjectFinance({ project, manager }: { project: Project; manager
               <span style={{ width: `${Math.min(100, pct)}%` }} />
             </div>
             <p className="muted small">
-              {pct}% used · {formatHours(minutes)} logged{b.kind === 'money' ? ` (${formatHours(billable)} billable × ${money(b.hourly_rate ?? 0)}/h)` : ''}
+              {pct}% used · {formatHours(minutes)} logged{b.kind === 'money' ? ` · ${formatHours(billable)} billable time = ${money(timeMoney)}${expenseMoney ? ` + ${money(expenseMoney)} expenses` : ''}` : ''}
               {pct >= 80 && pct < 100 && <span className="text-warning"> · getting close to the budget</span>}
             </p>
           </section>
@@ -426,23 +435,25 @@ export function ProjectFinance({ project, manager }: { project: Project; manager
   )
 }
 
-function BudgetForm({ projectId, existing, onCancel, onSaved }: { projectId: string; existing: Budget | null; onCancel: () => void; onSaved: () => void }) {
+function BudgetForm({ projectId, workspaceId, existing, onCancel, onSaved }: { projectId: string; workspaceId: string; existing: Budget | null; onCancel: () => void; onSaved: () => void }) {
   const { showToast } = useApp()
   const [kind, setKind] = useState<Budget['kind']>(existing?.kind ?? 'hours')
   const [amount, setAmount] = useState(existing ? String(existing.amount) : '')
   const [rate, setRate] = useState(existing?.hourly_rate != null ? String(existing.hourly_rate) : '')
-  const [currency, setCurrency] = useState(existing?.currency ?? 'USD')
+  const orgCurrency = useDefaultCurrency(workspaceId)
+  const [picked, setCurrency] = useState<string | null>(null)
+  const currency = picked ?? existing?.currency ?? orgCurrency
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const a = Number(amount)
     if (!(a > 0)) return setError('Enter an amount above 0.')
-    if (kind === 'money' && !(Number(rate) >= 0 && rate !== '')) return setError('Enter what one hour of work is worth.')
+    if (kind === 'money' && rate !== '' && !(Number(rate) >= 0)) return setError('Enter what one hour of work is worth, or leave it empty.')
     setSaving(true)
     setError(null)
     try {
-      await extras.saveBudget({ project_id: projectId, kind, amount: a, hourly_rate: kind === 'money' ? Number(rate) : null, currency: currency.toUpperCase() })
+      await extras.saveBudget({ project_id: projectId, kind, amount: a, hourly_rate: kind === 'money' && rate !== '' ? Number(rate) : null, currency: currency.toUpperCase() })
       showToast('Budget saved')
       onSaved()
     } catch (err) {
@@ -469,13 +480,13 @@ function BudgetForm({ projectId, existing, onCancel, onSaved }: { projectId: str
         {kind === 'money' && (
           <>
             <label className="field">
-              <span>Value of one hour</span>
-              <input id="bf-rate" className="input" type="number" min="0" step="any" value={rate} onChange={(e) => setRate(e.target.value)} required />
+              <span>Value of one hour (optional)</span>
+              <input id="bf-rate" className="input" type="number" min="0" step="any" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="Used when a person has no rate in Finance → Rates" />
             </label>
             <label className="field">
               <span>Currency</span>
               <select id="bf-currency" className="input" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-                {['USD', 'PKR', 'AED', 'SAR', 'EUR', 'GBP'].map((c) => (
+                {[...new Set([currency, 'USD', 'PKR', 'AED', 'SAR', 'EUR', 'GBP'])].map((c) => (
                   <option key={c}>{c}</option>
                 ))}
               </select>
@@ -499,8 +510,8 @@ function BudgetForm({ projectId, existing, onCancel, onSaved }: { projectId: str
 // Automations
 // ---------------------------------------------------------------------------
 
-const TRIGGERS: Record<TriggerKind, string> = { task_created: 'A task is created', status_changed: 'A task moves to', priority_changed: 'A task’s priority becomes', assigned: 'A task is assigned to someone' }
-const ACTIONS: Record<ActionKind, string> = { assign: 'Assign it to', set_priority: 'Set priority to', set_status: 'Move it to', set_milestone: 'Put it in milestone', notify: 'Notify' }
+export const TRIGGERS: Record<TriggerKind, string> = { task_created: 'A task is created', status_changed: 'A task moves to', priority_changed: 'A task’s priority becomes', assigned: 'A task is assigned to someone' }
+export const ACTIONS: Record<ActionKind, string> = { assign: 'Assign it to', set_priority: 'Set priority to', set_status: 'Move it to', set_milestone: 'Put it in milestone', notify: 'Notify' }
 
 export function ProjectAutomations({ project, manager, milestones }: { project: Project; manager: boolean; milestones: Milestone[] | null | undefined }) {
   const { showToast } = useApp()

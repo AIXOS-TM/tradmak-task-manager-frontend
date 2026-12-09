@@ -13,6 +13,7 @@ import { useApi } from '../lib/useApi'
 import { useApp, useAuth, useCurrentUser } from '../store/useApp'
 import '../styles/admin.css'
 import '../styles/chat.css'
+import { formatTime } from '../utils/format'
 
 /** Team chat: channels (groups) and direct messages. /chat and /chat/:channelId */
 export default function Chat() {
@@ -459,7 +460,7 @@ function MessageItem({
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(m.body)
   const [busy, setBusy] = useState(false)
-  const time = new Date(m.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  const time = formatTime(m.created_at)
 
   const save = async () => {
     if (draft.trim() === m.body) return setEditing(false)
