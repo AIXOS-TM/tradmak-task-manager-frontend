@@ -315,6 +315,105 @@ export const BUILT_IN_TEMPLATES: ProjectTemplate[] = [
       automations: [{ name: 'Tell the project lead when something is done', trigger_kind: 'status_changed', trigger_value: 'done', action_kind: 'notify', action_value: 'role:Project lead' }],
     },
   },
+  {
+    // Liquid Art's own line of work: running the salon & spa itself (not marketing it).
+    id: 'builtin-liquid-art-salon-spa',
+    workspace_id: null,
+    builtIn: true,
+    name: 'Liquid Art salon & spa: services and operations',
+    category: 'Beauty & Spa',
+    description: 'Set up and run a Liquid Art salon & spa: the service menu, stylists and therapists, bookings and front desk, hygiene, product stock, bridal and event packages, and client care.',
+    color: '#9d174d',
+    payload: {
+      roles: ['Salon manager', 'Senior stylist', 'Skin & spa therapist', 'Nail technician', 'Makeup artist', 'Front desk', 'Inventory officer'],
+      milestones: [
+        { key: 'menu', title: 'Service menu and prices approved', due_offset: 7 },
+        { key: 'team', title: 'Team trained and certified', due_offset: 18 },
+        { key: 'ready', title: 'Salon ready: hygiene and stock checked', due_offset: 24 },
+        { key: 'open', title: 'Bookings open / soft launch', due_offset: 28 },
+        { key: 'review', title: 'First month service review', due_offset: 60 },
+      ],
+      lists: [
+        {
+          name: 'Service menu',
+          tasks: [
+            t('Hair services: cuts, blow-dry, colour, highlights, keratin and treatments, with time per service', 'Senior stylist', 0, 4, { milestone: 'menu', priority: 'high' }),
+            t('Skin services: facials, clean-ups, peels, threading and waxing', 'Skin & spa therapist', 0, 4, { milestone: 'menu' }),
+            t('Spa services: massages, body polish, hammam, foot spa', 'Skin & spa therapist', 1, 5, { milestone: 'menu' }),
+            t('Nail services: manicure, pedicure, gel, extensions, nail art', 'Nail technician', 1, 5, { milestone: 'menu' }),
+            t('Makeup services: party, engagement, bridal trial and bridal day', 'Makeup artist', 1, 5, { milestone: 'menu' }),
+            t('Price list and service durations for the menu card', 'Salon manager', 4, 7, { milestone: 'menu', priority: 'high' }),
+          ],
+        },
+        {
+          name: 'Team & training',
+          tasks: [
+            t('Staff roster: shifts, days off, peak-hour cover (weekends, wedding season)', 'Salon manager', 5, 9),
+            t('Hair colour and chemical treatment refresher with patch-test rules', 'Senior stylist', 8, 14, { milestone: 'team' }),
+            t('Spa and massage technique standards; client comfort and privacy', 'Skin & spa therapist', 8, 14, { milestone: 'team' }),
+            t('Nail hygiene and gel-curing training', 'Nail technician', 9, 14, { milestone: 'team' }),
+            t('Client consultation script: needs, allergies, skin/hair type, aftercare', 'Salon manager', 10, 16, { milestone: 'team' }),
+            t('Sign off each staff member on their services', 'Salon manager', 16, 18, { milestone: 'team', priority: 'high' }),
+          ],
+        },
+        {
+          name: 'Bookings & front desk',
+          tasks: [
+            t('Booking calendar per stylist and therapist, with service durations', 'Front desk', 7, 12, { priority: 'high' }),
+            t('WhatsApp booking replies, reminders 24 hours before, and no-show rule', 'Front desk', 10, 15),
+            t('Walk-in process and waiting-time board', 'Front desk', 12, 16),
+            t('Client record card: history, colour formulas, allergies, preferences', 'Front desk', 12, 18),
+            t('Payment, deposits for bridal bookings, and daily cash-up', 'Salon manager', 14, 20),
+          ],
+        },
+        {
+          name: 'Hygiene & safety',
+          tasks: [
+            t('Tool sterilisation routine (scissors, combs, nail tools) and logbook', 'Salon manager', 14, 20, { milestone: 'ready', priority: 'high' }),
+            t('Fresh towels, gowns and disposable items per client', 'Inventory officer', 15, 20, { milestone: 'ready' }),
+            t('Patch tests for colour and chemical services; record results', 'Senior stylist', 16, 22, { milestone: 'ready' }),
+            t('Daily and weekly cleaning checklist: stations, spa rooms, pedicure chairs', 'Salon manager', 16, 22, { milestone: 'ready' }),
+            t('First-aid kit and allergy-reaction steps posted for staff', 'Salon manager', 18, 24, { milestone: 'ready' }),
+          ],
+        },
+        {
+          name: 'Products & stock',
+          tasks: [
+            t('Back-bar stock: colours, developers, shampoos, masks, massage oils, nail gels', 'Inventory officer', 6, 14, { priority: 'high' }),
+            t('Retail shelf: products clients can buy after their service', 'Inventory officer', 12, 20),
+            t('Minimum stock levels and weekly reorder list', 'Inventory officer', 14, 22, { milestone: 'ready' }),
+            t('Check expiry dates and store chemicals safely', 'Inventory officer', 20, 24, { milestone: 'ready' }),
+          ],
+        },
+        {
+          name: 'Bridal & event packages',
+          tasks: [
+            t('Bridal packages: trial, mehndi, barat and walima looks', 'Makeup artist', 8, 16),
+            t('Pre-bridal skin and hair plan (4-6 weeks before the event)', 'Skin & spa therapist', 10, 18),
+            t('Party and group bookings (bridesmaids, family) with on-site option', 'Salon manager', 14, 22),
+            t('Bridal booking form with deposit, dates and look references', 'Front desk', 18, 24),
+          ],
+        },
+        {
+          name: 'Client experience',
+          tasks: [
+            t('Welcome routine: greeting, drink, consultation before every service', 'Front desk', 20, 26),
+            t('Aftercare cards for colour, keratin, facials and gel nails', 'Senior stylist', 20, 26),
+            t('Membership and loyalty: spa packages, every 5th visit offer', 'Salon manager', 24, 30),
+            t('Soft launch: bookings open for regulars and friends', 'Salon manager', 27, 28, { milestone: 'open', priority: 'urgent' }),
+            t('Feedback after each visit (WhatsApp) and handling complaints', 'Front desk', 28, 45),
+            t('First month review: bookings per service, repeat clients, product sales', 'Salon manager', 55, 60, { milestone: 'review', priority: 'high' }),
+          ],
+        },
+      ],
+      fields: [
+        { name: 'Service area', kind: 'select', options: ['Hair', 'Skin', 'Spa & massage', 'Nails', 'Makeup', 'Bridal', 'Front desk', 'Stock'] },
+        { name: 'Station / room', kind: 'select', options: ['Hair station', 'Wash area', 'Facial room', 'Spa room', 'Nail bar', 'Makeup studio', 'Reception'] },
+        { name: 'Checked by manager', kind: 'select', options: ['Not yet', 'Checked', 'Needs fixing'] },
+      ],
+      automations: [{ name: 'Tell the salon manager when something is done', trigger_kind: 'status_changed', trigger_value: 'done', action_kind: 'notify', action_value: 'role:Salon manager' }],
+    },
+  },
 ]
 
 /** Starter templates grouped by category, in a stable order. */

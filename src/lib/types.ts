@@ -300,6 +300,8 @@ export interface WorkspaceSettings {
   default_lists: string[]
   /** Only these email domains can be invited; empty = anyone. */
   allowed_domains: string[]
+  /** Currency for new budgets, rates and expenses (migration 024; USD before). */
+  default_currency: string
   owner_id: string | null
 }
 

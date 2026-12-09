@@ -1,5 +1,46 @@
 const DAY_MS = 24 * 60 * 60 * 1000
 
+// ---------------------------------------------------------------------------
+// The person's date/time preferences (Settings → Preferences). Kept here so every formatter uses them.
+// ---------------------------------------------------------------------------
+export interface DatePrefs {
+  timeZone?: string
+  dateFormat?: 'auto' | 'dmy' | 'mdy' | 'ymd'
+  weekStart?: 0 | 1
+  clock?: '' | '12' | '24'
+}
+const PREFS_KEY = 'tt-date-prefs'
+let prefs: DatePrefs = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as DatePrefs
+  } catch {
+    return {}
+  }
+})()
+export function getDatePrefs(): DatePrefs {
+  return prefs
+}
+export function setDatePrefs(next: DatePrefs) {
+  prefs = next
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(next))
+  } catch {
+    // not remembered on this device
+  }
+}
+/** Locale for day/month order: en-GB = 8 Dec, en-US = Dec 8, sv-SE = 2026-12-08. */
+const loc = () => (prefs.dateFormat === 'dmy' ? 'en-GB' : prefs.dateFormat === 'ymd' ? 'sv-SE' : prefs.dateFormat === 'mdy' ? 'en-US' : 'en-US')
+/** Options for a moment in time (zone + 12/24h clock). */
+const timeOpts = (): Intl.DateTimeFormatOptions => ({
+  ...(prefs.timeZone ? { timeZone: prefs.timeZone } : {}),
+  ...(prefs.clock ? { hour12: prefs.clock === '12' } : {}),
+})
+/** Short date (no year) in the chosen order; ymd shows the full date. */
+function shortDay(d: Date, extra: Intl.DateTimeFormatOptions = {}): string {
+  if (prefs.dateFormat === 'ymd') return d.toLocaleDateString('sv-SE', extra)
+  return d.toLocaleDateString(loc(), { month: 'short', day: 'numeric', ...extra })
+}
+
 /** Parse a YYYY-MM-DD string as a local date (not UTC). */
 export function parseDate(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number)
@@ -18,22 +59,23 @@ export function formatDue(iso: string): string {
   if (n === 0) return 'Today'
   if (n === 1) return 'Tomorrow'
   if (n === -1) return 'Yesterday'
-  return parseDate(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return shortDay(parseDate(iso))
 }
 
 export function formatLongDate(iso: string): string {
-  return parseDate(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+  return parseDate(iso).toLocaleDateString(loc() === 'sv-SE' ? 'en-GB' : loc(), { weekday: 'long', month: 'long', day: 'numeric' })
 }
 
 export function formatDateTime(iso: string): string {
   const d = new Date(iso)
-  const date = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  const tz = prefs.timeZone ? { timeZone: prefs.timeZone } : {}
+  const date = prefs.dateFormat === 'ymd' ? d.toLocaleDateString('sv-SE', tz) : d.toLocaleDateString(loc(), { weekday: 'short', month: 'short', day: 'numeric', ...tz })
+  const time = d.toLocaleTimeString(loc() === 'sv-SE' ? 'en-GB' : loc(), { hour: 'numeric', minute: '2-digit', ...timeOpts() })
   return `${date} · ${time}`
 }
 
 export function formatShortDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return shortDay(new Date(iso), prefs.timeZone ? { timeZone: prefs.timeZone } : {})
 }
 
 export function timeAgo(iso: string): string {
@@ -124,4 +166,16 @@ export function parseEstimate(text: string): number | null {
   }
   if (!matched || matched.replace(/\s/g, '') !== s.replace(/\s/g, '')) return NaN
   return Math.round(total)
+}
+
+/** A time of day, following the person's clock (12/24h) and time zone. */
+export function formatTime(iso: string | Date): string {
+  const d = typeof iso === 'string' ? new Date(iso) : iso
+  return d.toLocaleTimeString(loc() === 'sv-SE' ? 'en-GB' : loc(), { hour: 'numeric', minute: '2-digit', ...timeOpts() })
+}
+
+/** A date + time with custom parts, following the person's preferences. */
+export function formatMoment(iso: string | Date, opts: Intl.DateTimeFormatOptions): string {
+  const d = typeof iso === 'string' ? new Date(iso) : iso
+  return d.toLocaleString(loc() === 'sv-SE' ? 'en-GB' : loc(), { ...opts, ...timeOpts() })
 }

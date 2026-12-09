@@ -7,6 +7,7 @@ import { ProjectAutomations, ProjectFields, ProjectFiles, ProjectFinance, Projec
 import Timeline from '../components/Timeline'
 import { SaveTemplateModal } from '../components/Templates'
 import MilestonesView from '../components/MilestonesView'
+import { ProjectMessages, ProjectPeople } from '../components/ProjectMessages'
 import NewTaskModal from '../components/NewTaskModal'
 import { MilestoneForm } from '../components/QuickAdd'
 import StarButton from '../components/StarButton'
@@ -28,7 +29,7 @@ import '../styles/project-detail.css'
 import '../styles/work-items.css'
 import '../styles/extras.css'
 
-type View = 'overview' | 'list' | 'board' | 'table' | 'timeline' | 'milestones' | 'time' | 'files' | 'finance' | 'automations' | 'fields'
+type View = 'overview' | 'list' | 'board' | 'table' | 'timeline' | 'milestones' | 'time' | 'files' | 'finance' | 'automations' | 'fields' | 'messages' | 'people'
 const VIEWS: { id: View; label: string; icon: IconName; more?: boolean }[] = [
   { id: 'overview', label: 'Overview', icon: 'barChart' },
   { id: 'list', label: 'List', icon: 'list' },
@@ -36,8 +37,10 @@ const VIEWS: { id: View; label: string; icon: IconName; more?: boolean }[] = [
   { id: 'table', label: 'Table', icon: 'table' },
   { id: 'timeline', label: 'Timeline', icon: 'timeline' },
   { id: 'milestones', label: 'Milestones', icon: 'flag' },
-  { id: 'time', label: 'Time', icon: 'clock', more: true },
+  { id: 'messages', label: 'Messages', icon: 'message', more: true },
   { id: 'files', label: 'Files', icon: 'paperclip', more: true },
+  { id: 'people', label: 'People', icon: 'users', more: true },
+  { id: 'time', label: 'Time', icon: 'clock', more: true },
   { id: 'finance', label: 'Finance', icon: 'briefcase', more: true },
   { id: 'automations', label: 'Automations', icon: 'sparkles', more: true },
   { id: 'fields', label: 'Fields', icon: 'settings', more: true },
@@ -238,7 +241,7 @@ export default function ProjectDetail() {
           </div>
         </div>
         {view === 'board' && <span className="muted small hide-sm">Drag cards between columns to change their status.</span>}
-        {['overview', 'time', 'files', 'finance', 'automations', 'fields'].includes(view) ? null : view === 'milestones' ? (
+        {['overview', 'time', 'files', 'finance', 'automations', 'fields', 'messages', 'people'].includes(view) ? null : view === 'milestones' ? (
           canManageWork(p.workspace_id) && (
             <button type="button" className="btn btn-primary btn-sm view-bar-action" onClick={() => setShowNewMilestone(true)}>
               <Icon name="plus" size={15} /> New milestone
@@ -283,6 +286,10 @@ export default function ProjectDetail() {
         <ProjectFinance project={p} manager={canManageWork(p.workspace_id)} />
       ) : view === 'automations' ? (
         <ProjectAutomations project={p} manager={canManageWork(p.workspace_id)} milestones={milestones.data} />
+      ) : view === 'messages' ? (
+        <ProjectMessages project={p} manager={canManageWork(p.workspace_id)} />
+      ) : view === 'people' ? (
+        <ProjectPeople project={p} manager={canManageWork(p.workspace_id)} />
       ) : view === 'fields' ? (
         <ProjectFields project={p} manager={canManageWork(p.workspace_id)} />
       ) : view === 'milestones' ? (

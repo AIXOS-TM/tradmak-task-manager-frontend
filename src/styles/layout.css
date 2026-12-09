@@ -3011,3 +3011,442 @@ button.ph-tab {
 .shortcut-keys .key-chip {
   margin-left: 0;
 }
+
+/* Project header (report 8 Dec): tabs and the "New task" button on one row right under the title. */
+.view-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 0;
+}
+.view-bar .segmented.project-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  gap: 0;
+}
+.segmented.project-tabs > button,
+.segmented.project-tabs .tab-more > button {
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.view-bar > .muted.small {
+  display: none;
+}
+.view-bar .view-bar-action {
+  margin: 0 0 0 auto;
+  flex-shrink: 0;
+}
+.project-hero.flat {
+  padding: 0;
+  margin: 4px 0 0;
+}
+
+/* Shell fixes from the 8 Dec measured report */
+
+.topbar .brand-mark {
+  width: 16px;
+  height: 16px;
+  margin-left: 12px;
+}
+.topbar .brand-mark > svg {
+  width: 12px;
+  height: 12px;
+}
+.sidebar .sidebar-quick {
+  margin-top: 12px;
+}
+.sidebar .nav-item {
+  font-weight: 500;
+}
+.nav-jump > svg {
+  width: 16px;
+  height: 16px;
+}
+.nav-flyout {
+  padding: 8px 0;
+  box-shadow: 0 4px 8px rgba(11, 14, 31, 0.1);
+}
+.nav-flyout .nav-flyout-item {
+  border-radius: 0;
+  padding-left: 16px;
+}
+.sidebar {
+  overflow-x: hidden;
+}
+@media (min-width: 961px) {
+  .quick-add-menu {
+    position: fixed;
+    top: 52px;
+    left: calc(var(--sidebar-w) - 15px);
+    width: 271px;
+    padding: 8px 0;
+    z-index: 70;
+  }
+  .side-collapsed .quick-add-menu {
+    left: 64px;
+  }
+  .quick-add-menu .dropdown-item {
+    min-height: 40px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .quick-add-menu .dropdown-item .small {
+    display: none;
+  }
+}
+
+/* Toolbars: native selects as 32px pills (Projects, task tables) */
+.projects-toolbar select.input-sm,
+.table-toolbar select.input-sm {
+  height: 32px;
+  border-radius: 9999px;
+  border-color: #c5cae0;
+  padding: 0 28px 0 12px;
+  font-size: 14px;
+  width: auto;
+}
+.table-toolbar {
+  gap: 8px;
+}
+.projects-toolbar .segmented {
+  border-radius: 9999px;
+  padding: 2px;
+}
+.projects-toolbar .segmented > button {
+  border-radius: 9999px;
+  height: 28px;
+}
+/* Projects table like Teamwork: 36px plain header, 56px rows */
+.wt-table.project-table th {
+  height: 36px;
+  font-size: 14px;
+  background: none;
+}
+.wt-table.project-table td {
+  height: 56px;
+}
+.home-grid .widget {
+  padding: 20px;
+}
+.page.settings-page {
+  max-width: none;
+}
+[data-theme='dark'] .projects-toolbar select.input-sm,
+[data-theme='dark'] .table-toolbar select.input-sm {
+  border-color: var(--border-strong, #3a3d52);
+}
+.home-rename {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.home-rename .field {
+  flex: 1;
+  max-width: 360px;
+  margin: 0;
+}
+
+/* Project → Messages */
+.message-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.message-list li + li {
+  border-top: 1px solid var(--border);
+}
+.message-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+.message-row:hover {
+  background: var(--side-hover);
+}
+.message-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.message-row-title {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.message-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.message-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.message-form .form-actions,
+.reply-form {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.reply-form {
+  flex-direction: column;
+  align-items: flex-end;
+  margin-top: 12px;
+}
+.reply-form textarea {
+  width: 100%;
+}
+.message-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.message-detail {
+  margin-bottom: 16px;
+}
+.message-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.message-head h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.message-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.message-body {
+  white-space: pre-wrap;
+  margin-top: 12px;
+  line-height: 1.55;
+}
+.reply-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.reply-list li {
+  display: flex;
+  gap: 10px;
+}
+.reply-list .message-body {
+  margin-top: 4px;
+}
+.reply-delete {
+  margin-left: 8px;
+}
+.message-replies h3 {
+  font-size: 14px;
+  margin: 0;
+}
+.project-people-add {
+  margin-bottom: 16px;
+}
+.project-people-add .people-checklist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+}
+
+/* Admin → Settings: currency + tags */
+.admin-inline-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.tag-admin-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.tag-admin-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.tag-swatches {
+  display: inline-flex;
+  gap: 3px;
+}
+.tag-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+}
+.tag-swatch.on {
+  border-color: var(--text);
+}
+.tag-chip {
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+.tag-rename {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.tag-admin-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tag-admin-actions select.input-sm {
+  width: auto;
+}
+
+/* Top bar: Ask AI pill + panels */
+.ask-ai-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid #383c4e;
+  background: transparent;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.ask-ai-pill:hover {
+  background: #383c4e;
+}
+.ask-ai-drawer {
+  display: flex;
+  flex-direction: column;
+}
+.ask-ai-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ask-ai-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ask-ai-turn {
+  white-space: pre-wrap;
+  line-height: 1.5;
+  padding: 10px 12px;
+  border-radius: 12px;
+  max-width: 90%;
+}
+.ask-ai-turn.user {
+  align-self: flex-end;
+  background: var(--side-active);
+  color: var(--side-active-text);
+}
+.ask-ai-turn.assistant {
+  align-self: flex-start;
+  background: var(--side-bg);
+}
+.ask-ai-form {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+}
+.ask-ai-form textarea {
+  flex: 1;
+  resize: none;
+}
+.automations-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+}
+.automation-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+}
+.automation-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.automation-list li > div,
+.automations-usage .automation-list li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.automations-new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.automations-new select {
+  width: auto;
+}
+@media (max-width: 760px) {
+  .ask-ai-pill {
+    padding: 0 8px;
+    font-size: 0;
+    gap: 0;
+  }
+}
+
+/* Top bar icons are 20px wherever they sit inside the button (8 Dec retest) */
+.topbar .topbar-actions > .icon-btn svg,
+.topbar .topbar-actions > * > .icon-btn svg,
+.topbar .menu-btn svg {
+  width: 20px;
+  height: 20px;
+}
+.topbar .topbar-actions .ask-ai-pill svg {
+  width: 14px;
+  height: 14px;
+}

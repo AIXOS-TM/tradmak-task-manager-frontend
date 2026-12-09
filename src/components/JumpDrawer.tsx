@@ -79,7 +79,7 @@ export default function JumpDrawer({ mode, projects, onClose }: { mode: JumpMode
   return (
     <div className="jump-drawer" ref={ref} role="dialog" aria-label={mode === 'projects' ? 'Jump to a project' : 'Recent'}>
       <div className="jump-head">
-        <h2>{mode === 'projects' ? 'Projects' : 'Recent'}</h2>
+        <h2>{mode === 'projects' ? 'Jump to' : 'Recent'}</h2>
         <div className="jump-head-actions">
           {mode === 'projects' && (
             <Link to="/projects?new=1" className="icon-btn" title="New project" aria-label="New project" onClick={onClose}>

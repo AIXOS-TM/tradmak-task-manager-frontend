@@ -7,7 +7,7 @@ import { api, errorMessage } from '../lib/api'
 import { ROLE_LABELS } from '../lib/permissions'
 import type { ActivityCategory, ActivityEntry, Priority, ProjectStatus, Workspace, WorkspaceRole } from '../lib/types'
 import { useApi } from '../lib/useApi'
-import { formatDue } from '../utils/format'
+import { formatDue, formatTime } from '../utils/format'
 import { PRIORITY_LABELS, PROJECT_STATUS_LABELS } from '../utils/labels'
 
 const CATEGORIES: { id: ActivityCategory; label: string }[] = [
@@ -154,7 +154,7 @@ export function ActivityFeed({ workspaceId, actorId = null, category = 'all', li
 }
 
 function ActivityItem({ entry: e, showDay = false }: { entry: ActivityEntry; showDay?: boolean }) {
-  const time = new Date(e.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  const time = formatTime(e.created_at)
   return (
     <li className="activity-item">
       {e.actor ? (

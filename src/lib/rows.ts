@@ -27,6 +27,7 @@ export interface WorkspaceRow {
   created_at: string
   // Added in migration 008 (missing on older databases).
   default_lists?: string[]
+  default_currency?: string
   allowed_domains?: string[]
 }
 

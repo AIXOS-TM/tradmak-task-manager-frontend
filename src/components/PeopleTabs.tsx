@@ -8,6 +8,7 @@ import { useApp, useCurrentUser } from '../store/useApp'
 import Avatar, { AvatarStack } from './Avatar'
 import Icon from './Icon'
 import { EmptyState, ErrorState, LoadingState } from './States'
+import { formatMoment } from '../utils/format'
 
 export type PeopleTab = 'roles' | 'skills' | 'teams' | 'statuses'
 const COLORS = ['#4461d7', '#0f9d8a', '#e0832f', '#be185d', '#7c3aed', '#2f855a', '#c53030', '#64697d']
@@ -343,6 +344,8 @@ function SkillsTab({ data, reload, workspaceId, members, manager }: TabProps) {
   const me = useCurrentUser()
   const { busy, run } = useRun(reload)
   const [name, setName] = useState('')
+  // Show a changed level at once (the server copy can arrive a moment later).
+  const [picked, setPicked] = useState<Record<string, number>>({})
   const add = (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
@@ -394,12 +397,17 @@ function SkillsTab({ data, reload, workspaceId, members, manager }: TabProps) {
                     </span>
                   </td>
                   {data.skills.map((s) => {
-                    const level = s.levels[m.id] ?? 0
+                    const level = picked[`${s.id}:${m.id}`] ?? s.levels[m.id] ?? 0
                     const canEdit = manager || m.id === me.id
                     return (
                       <td key={s.id}>
                         {canEdit ? (
-                          <select className={`skill-level lvl-${level}`} value={level} disabled={busy} aria-label={`${m.name}: ${s.name}`} onChange={(e) => void run(() => org.setSkillLevel(s.id, m.id, Number(e.target.value) || null))}>
+                          <select className={`skill-level lvl-${level}`} value={level} disabled={busy} aria-label={`${m.name}: ${s.name}`} onChange={(e) => {
+                            const v = Number(e.target.value) || 0
+                            const k = `${s.id}:${m.id}`
+                            setPicked((p) => ({ ...p, [k]: v }))
+                            void run(() => org.setSkillLevel(s.id, m.id, v || null)).then((ok) => !ok && setPicked(({ [k]: _drop, ...rest }) => (void _drop, rest)))
+                          }}>
                             <option value={0}>—</option>
                             {[1, 2, 3, 4, 5].map((n) => (
                               <option key={n} value={n}>
@@ -451,18 +459,28 @@ function StatusesTab({ members }: { members: Member[] }) {
       </div>
     )
   }
-  const save = (e?: FormEvent, preset?: (typeof PRESETS)[number]) => {
+  // A preset only fills the form; Save sets it (so the text and "clear after" can still be changed).
+  const pick = (p: (typeof PRESETS)[number]) => {
+    setEmoji(p.emoji)
+    setText(p.text)
+    setClear(String(p.hours))
+  }
+  const save = (e?: FormEvent) => {
     e?.preventDefault()
-    const t = preset?.text ?? text
-    const em = preset?.emoji ?? emoji
-    const hours = preset ? preset.hours : Number(clear)
-    void run(() => org.setMyStatus({ emoji: em, text: t, clear_at: hours > 0 ? new Date(Date.now() + hours * 3600_000).toISOString() : null }), 'Status updated').then((ok) => {
+    const hours = Number(clear)
+    const next = { emoji, text: text.trim(), clear_at: hours > 0 ? new Date(Date.now() + hours * 3600_000).toISOString() : null }
+    void run(() => org.setMyStatus(next), 'Status updated').then((ok) => {
       if (ok) {
+        // Show it at once (the list also reloads in the background).
+        list.setData((cur) => [...(cur ?? []).filter((s) => s.user_id !== me.id), { user_id: me.id, ...next, updated_at: new Date().toISOString() }])
         setText('')
         setEmoji('')
+        setClear('0')
       }
     })
   }
+  const clearMine = () =>
+    void run(() => org.setMyStatus(null), 'Status cleared').then((ok) => ok && list.setData((cur) => (cur ?? []).filter((s) => s.user_id !== me.id)))
   const byUser = new Map((list.data ?? []).map((s) => [s.user_id, s]))
   return (
     <>
@@ -471,15 +489,15 @@ function StatusesTab({ members }: { members: Member[] }) {
         {mine && (
           <p className="muted small">
             Now: {mine.emoji} {mine.text}
-            {mine.clear_at ? ` · clears ${new Date(mine.clear_at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}{' '}
-            <button type="button" className="link-btn small" disabled={busy} onClick={() => void run(() => org.setMyStatus(null), 'Status cleared')}>
+            {mine.clear_at ? ` · clears ${formatMoment(mine.clear_at, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}{' '}
+            <button type="button" className="link-btn small" disabled={busy} onClick={clearMine}>
               Clear
             </button>
           </p>
         )}
         <div className="status-presets">
           {PRESETS.map((p) => (
-            <button key={p.text} type="button" className="chip" disabled={busy} onClick={() => save(undefined, p)}>
+            <button key={p.text} type="button" className="chip" disabled={busy} onClick={() => pick(p)} aria-pressed={text === p.text}>
               {p.emoji} {p.text}
             </button>
           ))}
@@ -490,7 +508,9 @@ function StatusesTab({ members }: { members: Member[] }) {
           <select className="input input-sm" value={clear} onChange={(e) => setClear(e.target.value)} aria-label="Clear after">
             <option value="0">Don't clear</option>
             <option value="1">1 hour</option>
+            <option value="2">2 hours</option>
             <option value="4">4 hours</option>
+            <option value="8">8 hours</option>
             <option value="24">Today</option>
             <option value="168">This week</option>
           </select>
@@ -519,7 +539,7 @@ function StatusesTab({ members }: { members: Member[] }) {
                     </span>
                   </td>
                   <td>{s ? `${s.emoji} ${s.text}`.trim() : <span className="muted small">No status</span>}</td>
-                  <td className="muted small">{s?.clear_at ? new Date(s.clear_at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : s ? 'Not set' : ''}</td>
+                  <td className="muted small">{s?.clear_at ? formatMoment(s.clear_at, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : s ? 'Not set' : ''}</td>
                 </tr>
               )
             })}

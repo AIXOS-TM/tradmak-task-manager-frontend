@@ -151,21 +151,38 @@ async function budgets(): Promise<BudgetRow[] | null> {
   return check<BudgetRow[]>(res, 'load budgets').map((b) => ({ ...b, amount: Number(b.amount), hourly_rate: num(b.hourly_rate) }))
 }
 /** Logged minutes per project (all / billable) for the projects with budgets. */
-async function projectMinutes(projectIds: string[]): Promise<Map<string, { all: number; billable: number }>> {
-  const out = new Map<string, { all: number; billable: number }>()
+export interface ProjectUsage {
+  all: number
+  billable: number
+  /** Billable minutes per person (to price them at each person's rate). */
+  billableBy: Map<string, number>
+}
+async function projectMinutes(projectIds: string[]): Promise<Map<string, ProjectUsage>> {
+  const out = new Map<string, ProjectUsage>()
   if (!projectIds.length) return out
-  const res = await client().from('time_entries').select('project_id, minutes, billable').in('project_id', projectIds).limit(20000)
-  for (const r of check<{ project_id: string; minutes: number; billable: boolean }[]>(res, 'load time')) {
-    const cur = out.get(r.project_id) ?? { all: 0, billable: 0 }
+  const res = await client().from('time_entries').select('project_id, user_id, minutes, billable').in('project_id', projectIds).limit(20000)
+  for (const r of check<{ project_id: string; user_id: string; minutes: number; billable: boolean }[]>(res, 'load time')) {
+    const cur = out.get(r.project_id) ?? { all: 0, billable: 0, billableBy: new Map<string, number>() }
     cur.all += r.minutes
-    if (r.billable) cur.billable += r.minutes
+    if (r.billable) {
+      cur.billable += r.minutes
+      cur.billableBy.set(r.user_id, (cur.billableBy.get(r.user_id) ?? 0) + r.minutes)
+    }
     out.set(r.project_id, cur)
   }
   return out
 }
 
+/** Every rate I can see, in all my organizations (null before 021). */
+async function allRates(): Promise<MemberRate[] | null> {
+  const res = await client().from('member_rates').select('workspace_id, user_id, billable_rate, cost_rate, currency')
+  if (isMissing(res.error)) return null
+  return check<MemberRate[]>(res, 'load rates').map((r) => ({ ...r, billable_rate: num(r.billable_rate), cost_rate: num(r.cost_rate) }))
+}
+
 export const finance = {
   rates,
+  allRates,
   saveRate,
   expenses,
   saveExpense,

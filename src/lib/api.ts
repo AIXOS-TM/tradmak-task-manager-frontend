@@ -1500,12 +1500,18 @@ export const api = {
     return {
       default_lists: row.default_lists?.length ? row.default_lists : ['General'],
       allowed_domains: row.allowed_domains ?? [],
+      default_currency: row.default_currency ?? 'USD',
       owner_id: row.owner_id,
     }
   },
 
-  async updateWorkspaceSettings(workspaceId: string, patch: { default_lists?: string[]; allowed_domains?: string[] }): Promise<void> {
+  async updateWorkspaceSettings(workspaceId: string, patch: { default_lists?: string[]; allowed_domains?: string[]; default_currency?: string }): Promise<void> {
     const fields: Record<string, unknown> = {}
+    if (patch.default_currency) {
+      const c = patch.default_currency.trim().toUpperCase()
+      if (!/^[A-Z]{3}$/.test(c)) throw new ApiError(400, 'Use a 3-letter currency code, e.g. USD or PKR.')
+      fields.default_currency = c
+    }
     if (patch.default_lists) {
       const lists = [...new Set(patch.default_lists.map((l) => l.trim()).filter(Boolean))]
       if (lists.length === 0) throw new ApiError(400, 'Keep at least one list.')
@@ -1520,6 +1526,9 @@ export const api = {
       fields.allowed_domains = domains
     }
     const res = await client().from('workspaces').update(fields).eq('id', workspaceId).select('id')
+    if (res.error && /default_currency/.test(res.error.message)) {
+      throw new ApiError(500, 'This needs a database update. Run database/migrations/024_prefs_messages.sql in the Supabase SQL Editor.')
+    }
     if (res.error && /default_lists|allowed_domains/.test(res.error.message)) {
       throw new ApiError(500, 'These settings need a database update. Run database/migrations/008_org_settings.sql in the Supabase SQL Editor.')
     }

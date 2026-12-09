@@ -74,7 +74,7 @@ export default function Dashboard() {
   const setPage = (p: 'tasks' | 'projects') => setParams(p === 'projects' ? { tab: 'projects' } : {}, { replace: true })
   const currentUser = useCurrentUser()
   const { openTask, showToast, invalidate } = useApp()
-  const [source, setSource] = useState<SourceTab>('assigned')
+  const [source, setSource] = useState<SourceTab>('all')
   const [filter, setFilter] = useState<StatusFilter>('all')
   const [showAdd, setShowAdd] = useState(false)
   const [justAddedId, setJustAddedId] = useState<string | null>(null)

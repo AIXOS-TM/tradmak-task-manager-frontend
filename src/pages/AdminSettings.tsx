@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { ErrorState, LoadingState } from '../components/States'
 import { api, errorMessage } from '../lib/api'
+import { power, TAG_COLORS } from '../lib/power'
 import { ROLE_LABELS } from '../lib/permissions'
 import type { Workspace, WorkspaceSettings } from '../lib/types'
 import { useApi } from '../lib/useApi'
@@ -29,6 +30,8 @@ export default function SettingsTab({ workspace, children }: { workspace: Worksp
           {/* key: start the forms over when the saved values change */}
           <DefaultListsCard key={`l-${settings.data.default_lists.join('|')}`} workspaceId={workspace.id} settings={settings.data} />
           <DomainsCard key={`d-${settings.data.allowed_domains.join('|')}`} workspaceId={workspace.id} settings={settings.data} />
+          <CurrencyCard key={`c-${settings.data.default_currency}`} workspaceId={workspace.id} settings={settings.data} />
+          <TagsCard workspaceId={workspace.id} />
         </>
       )}
       <ExportCard workspace={workspace} />
@@ -351,5 +354,138 @@ function DangerZone({ workspace }: { workspace: Workspace }) {
         </form>
       )}
     </section>
+  )
+}
+
+// ---------------------------------------------------------------------
+// Default currency (024)
+// ---------------------------------------------------------------------
+const CURRENCIES = ['USD', 'PKR', 'AED', 'SAR', 'EUR', 'GBP', 'INR', 'CAD', 'AUD']
+
+function CurrencyCard({ workspaceId, settings }: { workspaceId: string; settings: WorkspaceSettings }) {
+  const [currency, setCurrency] = useState(settings.default_currency)
+  const { saving, error, save } = useSave()
+  const dirty = currency !== settings.default_currency
+  return (
+    <Card icon="briefcase" title="Currency" text="Used for new budgets, people's rates, expenses and invoices. Existing amounts keep their currency.">
+      {error && <p className="form-error">{error}</p>}
+      <div className="admin-inline-form">
+        <select className="input" value={currency} onChange={(e) => setCurrency(e.target.value)} aria-label="Default currency" style={{ maxWidth: 200 }}>
+          {[...new Set([settings.default_currency, ...CURRENCIES])].map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+        <button type="button" className="btn btn-primary" disabled={!dirty || saving} onClick={() => void save(() => api.updateWorkspaceSettings(workspaceId, { default_currency: currency }), 'Currency saved')}>
+          {saving ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </Card>
+  )
+}
+
+// ---------------------------------------------------------------------
+// Tags (019): rename, recolour, merge, delete
+// ---------------------------------------------------------------------
+function TagsCard({ workspaceId }: { workspaceId: string }) {
+  const { showToast } = useApp()
+  const tags = useApi(() => power.tags(workspaceId), [workspaceId])
+  const usage = useApi(() => power.tagUsage((tags.data ?? []).map((t) => t.id)), [(tags.data ?? []).map((t) => t.id).join(',')], !!tags.data)
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null)
+  const run = async (fn: () => Promise<unknown>, ok: string) => {
+    setBusy(true)
+    try {
+      await fn()
+      showToast(ok)
+      tags.reload()
+      return true
+    } catch (err) {
+      showToast(errorMessage(err), 'error')
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (tags.data === null) {
+    return (
+      <Card icon="flag" title="Tags" text="Tags need a database update: run database/migrations/019_task_power.sql.">
+        <span />
+      </Card>
+    )
+  }
+  return (
+    <Card icon="flag" title="Tags" text="Labels people put on tasks. Anyone can create tags from a task; here you rename, recolour, merge or delete them.">
+      <form
+        className="admin-inline-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (name.trim()) void run(() => power.createTag(workspaceId, name), 'Tag added').then((ok) => ok && setName(''))
+        }}
+      >
+        <input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="New tag name" aria-label="New tag name" style={{ maxWidth: 260 }} />
+        <button type="submit" className="btn btn-secondary" disabled={busy || !name.trim()}>
+          Add tag
+        </button>
+      </form>
+      {!tags.data ? (
+        <LoadingState compact label="Loading tags…" />
+      ) : tags.data.length === 0 ? (
+        <p className="muted small">No tags yet.</p>
+      ) : (
+        <ul className="tag-admin-list">
+          {tags.data.map((t) => (
+            <li key={t.id}>
+              <span className="tag-swatches">
+                {TAG_COLORS.map((c) => (
+                  <button key={c} type="button" className={`tag-swatch ${c === t.color ? 'on' : ''}`} style={{ background: c }} aria-label={`Colour ${c}`} disabled={busy} onClick={() => c !== t.color && void run(() => power.updateTag(t.id, { color: c }), 'Colour changed')} />
+                ))}
+              </span>
+              {editing?.id === t.id ? (
+                <form
+                  className="tag-rename"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (editing.name.trim()) void run(() => power.updateTag(t.id, { name: editing.name.trim() }), 'Tag renamed').then((ok) => ok && setEditing(null))
+                  }}
+                >
+                  <input className="input input-sm" autoFocus value={editing.name} maxLength={40} onChange={(e) => setEditing({ id: t.id, name: e.target.value })} aria-label="Tag name" />
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Save</button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(null)}>Cancel</button>
+                </form>
+              ) : (
+                <span className="tag-chip" style={{ background: t.color }}>{t.name}</span>
+              )}
+              <span className="muted small">{usage.data?.get(t.id) ?? 0} tasks</span>
+              <span className="tag-admin-actions">
+                {tags.data && tags.data.length > 1 && (
+                  <select
+                    className="input input-sm"
+                    value=""
+                    aria-label={`Merge ${t.name} into`}
+                    disabled={busy}
+                    onChange={(e) => {
+                      const into = tags.data?.find((x) => x.id === e.target.value)
+                      if (into && window.confirm(`Merge “${t.name}” into “${into.name}”? Tasks tagged ${t.name} get ${into.name}.`)) void run(() => power.mergeTags(t.id, into.id), 'Tags merged')
+                    }}
+                  >
+                    <option value="">Merge into…</option>
+                    {tags.data.filter((x) => x.id !== t.id).map((x) => (
+                      <option key={x.id} value={x.id}>{x.name}</option>
+                    ))}
+                  </select>
+                )}
+                <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setEditing({ id: t.id, name: t.name })}>
+                  Rename
+                </button>
+                <button type="button" className="icon-btn" aria-label={`Delete ${t.name}`} disabled={busy} onClick={() => window.confirm(`Delete the tag “${t.name}”? It's removed from every task.`) && void run(() => power.deleteTag(t.id), 'Tag deleted')}>
+                  <Icon name="trash" size={14} />
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   )
 }

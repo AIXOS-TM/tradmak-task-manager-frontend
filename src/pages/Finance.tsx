@@ -9,8 +9,10 @@ import { api, errorMessage } from '../lib/api'
 import { finance, money, NEEDS_021, type Expense, type Invoice, type InvoiceStatus, type MemberRate } from '../lib/finance'
 import { NEEDS_017 } from '../lib/extras'
 import { usePermissions } from '../lib/permissions'
+import { NoAccess } from './Clients'
 import type { Member, Project } from '../lib/types'
 import { useApi } from '../lib/useApi'
+import { useDefaultCurrency } from '../lib/useDefaultCurrency'
 import { useApp, useAuth } from '../store/useApp'
 import { todayISO } from '../utils/format'
 import '../styles/extras.css'
@@ -28,6 +30,8 @@ export default function Finance() {
   const tab: Tab = wanted && tabs.includes(wanted) ? wanted : tabs[0]
   const projects = useApi(() => api.projects(), [], true, { cache: 'projects', persist: true })
   const list = (projects.data ?? []).filter((p) => !p.archived)
+  // Like Teamwork: Finance is for admins and managers; members only see a project's budget.
+  if (!manager) return <NoAccess what="Finance" />
 
   return (
     <div className="page">
@@ -84,6 +88,8 @@ function BudgetsTab({ projects }: { projects: Project[] }) {
   const budgets = useApi(() => finance.budgets(), [])
   const ids = (budgets.data ?? []).map((b) => b.project_id)
   const usage = useApi(() => finance.projectMinutes(ids), [ids.join(',')], !!budgets.data)
+  const rates = useApi(() => finance.allRates(), [])
+  const spent = useApi(() => finance.expenses(), [])
   if (budgets.data === null) return <NotSetUp text={NEEDS_017} />
   if (budgets.error && !budgets.data) return <div className="card"><ErrorState message={budgets.error} onRetry={budgets.reload} /></div>
   if (!budgets.data) return <Loading label="Loading budgets…" />
@@ -112,8 +118,12 @@ function BudgetsTab({ projects }: { projects: Project[] }) {
         <tbody>
           {rows.map((b) => {
             const p = byId.get(b.project_id)!
-            const m = usage.data?.get(b.project_id) ?? { all: 0, billable: 0 }
-            const used = b.kind === 'hours' ? m.all / 60 : (m.billable / 60) * (b.hourly_rate ?? 0)
+            const m = usage.data?.get(b.project_id) ?? { all: 0, billable: 0, billableBy: new Map<string, number>() }
+            // Like invoices: each person's billable rate, else the budget's rate, plus billable expenses.
+            const rateOf = (uid: string) => rates.data?.find((r) => r.workspace_id === p.workspace_id && r.user_id === uid)?.billable_rate ?? b.hourly_rate ?? 0
+            const timeMoney = [...m.billableBy].reduce((n, [uid, mins]) => n + (mins / 60) * rateOf(uid), 0)
+            const expenseMoney = (spent.data ?? []).filter((x) => x.project_id === b.project_id && x.billable).reduce((n, x) => n + x.amount, 0)
+            const used = b.kind === 'hours' ? m.all / 60 : timeMoney + expenseMoney
             const fmt = (n: number) => (b.kind === 'hours' ? `${Math.round(n * 10) / 10}h` : money(n, b.currency))
             const pct = b.amount ? Math.round((used / b.amount) * 100) : 0
             return (
@@ -195,9 +205,12 @@ function RatesTab() {
 function RateRow({ member, workspaceId, rate, busy, onSave }: { member: Member; workspaceId: string; rate?: MemberRate; busy: boolean; onSave: (r: MemberRate) => void }) {
   const [bill, setBill] = useState(rate?.billable_rate != null ? String(rate.billable_rate) : '')
   const [cost, setCost] = useState(rate?.cost_rate != null ? String(rate.cost_rate) : '')
-  const [cur, setCur] = useState(rate?.currency ?? 'USD')
+  const orgCurrency = useDefaultCurrency(workspaceId)
+  const startCur = rate?.currency ?? orgCurrency
+  const [picked, setCur] = useState<string | null>(null)
+  const cur = picked ?? startCur
   const parse = (s: string) => (s.trim() === '' ? null : Math.max(0, Number(s)) || 0)
-  const dirty = parse(bill) !== (rate?.billable_rate ?? null) || parse(cost) !== (rate?.cost_rate ?? null) || cur !== (rate?.currency ?? 'USD')
+  const dirty = parse(bill) !== (rate?.billable_rate ?? null) || parse(cost) !== (rate?.cost_rate ?? null) || cur !== startCur
   return (
     <tr>
       <td>
@@ -478,12 +491,17 @@ function InvoiceDrawer({ invoice, project, onClose, onChanged }: { invoice: Invo
                 <Icon name="check" size={14} /> Mark as paid
               </button>
             )}
-            {(invoice.status === 'sent' || invoice.status === 'paid') && (
+            {invoice.status === 'sent' && (
               <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setStatus('draft')}>
                 Back to draft
               </button>
             )}
-            {invoice.status !== 'void' && (
+            {invoice.status === 'paid' && (
+              <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setStatus('sent')}>
+                Mark as unpaid
+              </button>
+            )}
+            {(invoice.status === 'draft' || invoice.status === 'sent') && (
               <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setStatus('void')}>
                 Void
               </button>
@@ -539,7 +557,7 @@ function ExpensesTab({ projects, manager }: { projects: Project[]; manager: bool
           {[...totals].map(([c, n]) => ` · ${money(n, c)}`).join('')}
           {!manager && ' · you see the expenses you added'}
         </span>
-        <button type="button" className="btn btn-primary btn-sm tw-toolbar-end" onClick={() => setEditing({ project_id: projectFilter !== 'all' ? projectFilter : projects[0]?.id, currency: 'USD', billable: true, expense_date: todayISO(), name: '', note: '' })} disabled={!projects.length}>
+        <button type="button" className="btn btn-primary btn-sm tw-toolbar-end" onClick={() => setEditing({ project_id: projectFilter !== 'all' ? projectFilter : projects[0]?.id, billable: true, expense_date: todayISO(), name: '', note: '' })} disabled={!projects.length}>
           <Icon name="plus" size={15} /> Add expense
         </button>
       </div>
@@ -603,7 +621,9 @@ function ExpenseForm({ expense, projects, busy, onCancel, onSave }: { expense: P
   const [projectId, setProjectId] = useState(expense.project_id ?? projects[0]?.id ?? '')
   const [name, setName] = useState(expense.name ?? '')
   const [amount, setAmount] = useState(expense.amount != null ? String(expense.amount) : '')
-  const [currency, setCurrency] = useState(expense.currency ?? 'USD')
+  const def = useDefaultCurrency(projects.find((p) => p.id === projectId)?.workspace_id)
+  const [pickedCurrency, setCurrency] = useState<string | null>(null)
+  const currency = pickedCurrency ?? expense.currency ?? def
   const [date, setDate] = useState(expense.expense_date ?? todayISO())
   const [billable, setBillable] = useState(expense.billable ?? true)
   const [note, setNote] = useState(expense.note ?? '')

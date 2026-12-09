@@ -440,11 +440,17 @@ ul {
   width: 36px;
   height: 36px;
   flex: none;
+  /* <button> gets default side padding from the browser, <a> doesn't: without this the icon
+     inside a small button is squeezed (e.g. 20px → 16px in the 28px top-bar buttons). */
+  padding: 0;
   border: none;
   border-radius: var(--radius);
   background: transparent;
   color: var(--text-2);
   transition: background 0.15s, color 0.15s;
+}
+.icon-btn > svg {
+  flex-shrink: 0;
 }
 .icon-btn:hover {
   background: var(--surface-hover);
