@@ -725,12 +725,17 @@ export const api = {
 
   async me(): Promise<{ user: User; workspaces: Workspace[] }> {
     const uid = await me()
-    const [res, workspaces] = await Promise.all([client().from('profiles').select('*').eq('id', uid).maybeSingle(), myWorkspaces(uid)])
+    const [res, workspaces, siteAdmin] = await Promise.all([
+      client().from('profiles').select('*').eq('id', uid).maybeSingle(),
+      myWorkspaces(uid),
+      // Before migration 026 the function doesn't exist: nobody is the website admin.
+      client().rpc('is_site_admin').then((r) => r.data === true, () => false),
+    ])
     // Pages ask "which organizations am I in?" next: answer from here instead of asking the server again.
     seedShared(`workspace-ids:${uid}`, workspaces.map((w) => w.id))
     const row = check<ProfileRow | null>(res, 'load your profile')
     if (!row) throw new ApiError(404, 'Your profile was not found. Ask an admin to check the taskapp signup trigger.')
-    return { user: toUser(row), workspaces }
+    return { user: { ...toUser(row), isSiteAdmin: siteAdmin }, workspaces }
   },
 
   /** "role" is the job title shown in the UI. */
@@ -753,7 +758,8 @@ export const api = {
       await client().from('workspaces').insert({ name, owner_id: uid }).select('*').single(),
       'create a workspace',
     )
-    check(await client().from('members').insert({ workspace_id: ws.id, user_id: uid, role: 'admin' }), 'join your new workspace')
+    // The database already adds the website admin to every new organization (migration 026).
+    check(await client().from('members').upsert({ workspace_id: ws.id, user_id: uid, role: 'admin' }, { onConflict: 'workspace_id,user_id', ignoreDuplicates: true }), 'join your new workspace')
     return { id: ws.id, name: ws.name, created_at: ws.created_at, member_role: 'owner' }
   },
 

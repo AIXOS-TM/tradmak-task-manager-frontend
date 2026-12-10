@@ -582,3 +582,82 @@
 .danger-zone h2 {
   color: var(--danger, #dc2626);
 }
+
+/* Admin → Sign-up requests */
+.signups-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.signup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.signup {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+}
+.signup-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.signup-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.signup-when {
+  white-space: nowrap;
+}
+.signup-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0;
+}
+.signup-facts dt {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.signup-facts dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+}
+.signup-message {
+  flex-basis: 100%;
+}
+.signup-message dd {
+  white-space: pre-wrap;
+}
+.signup-decide {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) 140px minmax(200px, 2fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.signup-decide .field {
+  margin: 0;
+}
+.signup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (max-width: 900px) {
+  .signup-decide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

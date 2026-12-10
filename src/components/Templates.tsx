@@ -19,22 +19,43 @@ const today = () => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 }
 
-export function TemplateCard({ t, onUse, onDelete }: { t: ProjectTemplate; onUse: () => void; onDelete?: () => void }) {
+/**
+ * plain: on the Templates page the section heading already says the category, and every card
+ * has the same action, so the card drops the tag and uses a quieter button.
+ */
+export function TemplateCard({ t, onUse, onDelete, plain = false }: { t: ProjectTemplate; onUse: () => void; onDelete?: () => void; plain?: boolean }) {
   const s = templateStats(t.payload)
   return (
     <li className="card tpl-card">
-      <span className="tpl-accent" style={{ background: t.color }} />
+      {!plain && <span className="tpl-accent" style={{ background: t.color }} />}
       <div className="tpl-top">
+        {plain && <span className="dot" style={{ background: t.color }} aria-hidden="true" />}
         <strong>{t.name}</strong>
-        {t.builtIn ? <span className="chip chip-sm">{t.category ?? 'Starter'}</span> : <span className="chip chip-sm">Yours</span>}
+        {!plain && (t.builtIn ? <span className="chip chip-sm">{t.category ?? 'Starter'}</span> : <span className="chip chip-sm">Yours</span>)}
       </div>
       {t.description && <p className="muted small tpl-desc">{t.description}</p>}
-      <p className="small tpl-stats">
-        {s.tasks} tasks · {s.lists} lists{s.milestones ? ` · ${s.milestones} milestones` : ''} · about {s.days} days
-        {t.payload.roles.length > 0 && <span className="muted"> · roles: {t.payload.roles.join(', ')}</span>}
-      </p>
+      {plain ? (
+        <>
+          <dl className="tpl-facts">
+            <div><dt>Tasks</dt><dd>{s.tasks}</dd></div>
+            <div><dt>Lists</dt><dd>{s.lists}</dd></div>
+            {s.milestones > 0 && <div><dt>Milestones</dt><dd>{s.milestones}</dd></div>}
+            <div><dt>Length</dt><dd>{s.days} days</dd></div>
+          </dl>
+          {t.payload.roles.length > 0 && (
+            <p className="muted small tpl-roles-line" title={t.payload.roles.join(', ')}>
+              {t.payload.roles.join(' · ')}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="small tpl-stats">
+          {s.tasks} tasks · {s.lists} lists{s.milestones ? ` · ${s.milestones} milestones` : ''} · about {s.days} days
+          {t.payload.roles.length > 0 && <span className="muted"> · roles: {t.payload.roles.join(', ')}</span>}
+        </p>
+      )}
       <div className="tpl-actions">
-        <button type="button" className="btn btn-primary btn-sm" onClick={onUse}>
+        <button type="button" className={`btn ${plain ? 'btn-secondary' : 'btn-primary'} btn-sm`} onClick={onUse}>
           Use template
         </button>
         {onDelete && (

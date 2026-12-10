@@ -457,7 +457,7 @@ function TaskPanelContent({ task, onSaved }: { task: Task; onSaved: (task: Task)
 
         <section className="panel-section">
           <h3>Description</h3>
-          {task.description ? <p className="description">{task.description}</p> : <p className="muted small">No description yet.</p>}
+          <DescriptionEditor key={task.id} value={task.description} disabled={locked} canEdit={canEdit} onSave={(description) => save({ description })} />
         </section>
 
         <section className="panel-section">
@@ -573,6 +573,56 @@ function TaskPanelContent({ task, onSaved }: { task: Task; onSaved: (task: Task)
 }
 
 /** Estimate box: type "2h", "1h 30m" or "45m"; saved when you leave the box or press Enter. */
+/** Shows the description; people who can edit the task click it to change it. */
+function DescriptionEditor({ value, disabled, canEdit, onSave }: { value: string; disabled: boolean; canEdit: boolean; onSave: (v: string) => Promise<void> }) {
+  const [editing, setEditing] = useState(false)
+  const [text, setText] = useState(value)
+
+  const start = () => {
+    setText(value)
+    setEditing(true)
+  }
+  const submit = async () => {
+    const next = text.trim()
+    if (next !== value.trim()) await onSave(next)
+    setEditing(false)
+  }
+
+  if (editing) {
+    return (
+      <div className="comment-input description-edit">
+        <textarea
+          autoFocus
+          rows={5}
+          value={text}
+          placeholder="Add details, links or steps"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setEditing(false)
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void submit()
+          }}
+        />
+        <div className="comment-actions">
+          <button type="button" className="btn-ghost" onClick={() => setEditing(false)} disabled={disabled}>
+            Cancel
+          </button>
+          <button type="button" className="btn-primary" onClick={() => void submit()} disabled={disabled}>
+            Save
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (!canEdit) return value ? <p className="description">{value}</p> : <p className="muted small">No description yet.</p>
+
+  return (
+    <button type="button" className="description-view" onClick={start} title="Edit description">
+      {value ? <span className="description">{value}</span> : <span className="muted small">Add a description</span>}
+    </button>
+  )
+}
+
 function EstimateInput({ minutes, disabled, onSave }: { minutes: number | null; disabled: boolean; onSave: (minutes: number | null) => void }) {
   const [text, setText] = useState(minutes ? formatMinutes(minutes) : '')
   const parsed = parseEstimate(text)

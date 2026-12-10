@@ -552,6 +552,7 @@ const KIND_ICON: Record<NotificationKind, IconName> = {
   project_added: 'folder',
   meeting_ready: 'mic',
   automation: 'sparkles',
+  signup_request: 'user',
 }
 
 /**

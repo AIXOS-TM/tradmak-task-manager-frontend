@@ -25,7 +25,7 @@ export default function Templates() {
   const [tab, setTab] = useState<Tab>(manager ? 'projects' : 'tasks')
   if (!manager) return <NoAccess what="Templates" />
   return (
-    <div className="page page-wide">
+    <div className="page page-wide templates-page">
       <PageHeader
         crumbs={[{ label: 'Templates' }]}
         icon="layers"
@@ -77,7 +77,7 @@ function ProjectTemplatesTab() {
             ))}
           </select>
         )}
-        <span className="muted small">Save your own from any project: open it → More → Save as template.</span>
+        <span className="muted small">Save your own from any project: More → Save as template</span>
       </div>
       {saved.data === null && <p className="form-info">{NEEDS_018}</p>}
       {saved.error && !saved.data && <ErrorState message={saved.error} onRetry={saved.reload} />}
@@ -89,6 +89,7 @@ function ProjectTemplatesTab() {
               <TemplateCard
                 key={t.id}
                 t={t}
+                plain
                 onUse={() => setUsing(t)}
                 onDelete={() => window.confirm(`Delete the template "${t.name}"? Projects made from it stay.`) && void templates.deleteProjectTemplate(t.id).then(() => (showToast('Template deleted'), saved.reload()), (e) => showToast(errorMessage(e), 'error'))}
               />
@@ -108,10 +109,12 @@ function ProjectTemplatesTab() {
         .filter((g) => category === 'All' || g.category === category)
         .map((g) => (
           <section key={g.category} className="tpl-cat">
-            <h3 className="tpl-cat-title">{g.category}</h3>
+            <h3 className="tpl-cat-title">
+              {g.category} <span className="muted num">{g.items.length}</span>
+            </h3>
             <ul className="tpl-grid">
               {g.items.map((t) => (
-                <TemplateCard key={t.id} t={t} onUse={() => (saved.data === null ? showToast(NEEDS_018, 'error') : setUsing(t))} />
+                <TemplateCard key={t.id} t={t} plain onUse={() => (saved.data === null ? showToast(NEEDS_018, 'error') : setUsing(t))} />
               ))}
             </ul>
           </section>
@@ -158,7 +161,7 @@ function TaskTemplatesTab() {
       <section>
         <div className="time-bar">
           {picker}
-          <span className="muted small">Use them from “New task” → Use a task template.</span>
+          <span className="muted small">Use them from New task → Use a task template</span>
         </div>
         {!list.data ? (
           <LoadingState label="Loading…" />

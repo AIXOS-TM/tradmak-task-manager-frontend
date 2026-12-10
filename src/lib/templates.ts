@@ -29,6 +29,8 @@ export interface TemplateTask {
   role?: string
   /** key of a milestone in the same template */
   milestone?: string
+  /** Optional starting status (migration 027). Without it: In progress once its start date has come, else To do. */
+  status?: 'todo' | 'in_progress' | 'done'
 }
 export interface TemplatePayload {
   roles: string[]

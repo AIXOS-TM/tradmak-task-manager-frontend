@@ -9,7 +9,8 @@ import { useApi } from '../lib/useApi'
 import { useApp, useCurrentUser } from '../store/useApp'
 import { formatShortDate, timeAgo } from '../utils/format'
 
-const ASSIGNABLE: AssignableRole[] = ['admin', 'manager', 'member']
+// Admin is not on the list: the website has one admin (migration 026).
+const ASSIGNABLE: AssignableRole[] = ['manager', 'member']
 
 type Filter = 'all' | 'admins' | 'managers' | 'members' | 'deactivated'
 const FILTERS: { id: Filter; label: string; match: (m: AdminMember) => boolean }[] = [

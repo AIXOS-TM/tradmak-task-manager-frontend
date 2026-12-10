@@ -18,6 +18,8 @@ export interface ProfileRow {
   job_title: string | null
   avatar_color: string | null
   created_at: string
+  /** Migration 026; missing before it. */
+  approval_status?: 'pending' | 'approved' | 'rejected'
 }
 
 export interface WorkspaceRow {
@@ -182,7 +184,8 @@ export const toAppStatus = (s: DbTaskStatus): TaskStatus => (s === 'pending' ? '
 export const toDbStatus = (s: TaskStatus): DbTaskStatus => (s === 'todo' ? 'pending' : s)
 
 /** The workspace owner (workspaces.owner_id) is "owner"; everyone else keeps their stored role. */
-export const toWorkspaceRole = (dbRole: DbMemberRole, isOwner: boolean): WorkspaceRole => (isOwner ? 'owner' : dbRole)
+// Owning an organization no longer makes someone an admin (migration 026): only the website admin is.
+export const toWorkspaceRole = (dbRole: DbMemberRole, isOwner: boolean): WorkspaceRole => (isOwner && dbRole === 'admin' ? 'owner' : dbRole)
 
 const FALLBACK_COLORS = ['#4f46e5', '#db2777', '#0891b2', '#059669', '#d97706', '#7c3aed', '#e11d48', '#475569']
 
@@ -206,6 +209,8 @@ export function toUser(r: ProfileRow): User {
     role: r.job_title || capitalize(r.role),
     avatar_color: r.avatar_color || colorFor(r.id),
     created_at: r.created_at,
+    approval: r.approval_status ?? 'approved',
+    isSiteAdmin: false,
   }
 }
 
