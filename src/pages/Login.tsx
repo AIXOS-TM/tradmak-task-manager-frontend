@@ -14,6 +14,9 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [jobTitle, setJobTitle] = useState("");
+  const [phone, setPhone] = useState("");
+  const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -48,15 +51,15 @@ export default function Login() {
         setError(errorMessage(err));
       }
     } else if (isSignup) {
-      const result = await signUp(name, email, password);
+      const result = await signUp(name, email, password, { jobTitle, phone, message });
       if (result.error) setError(result.error);
       else if (result.needsConfirmation) {
         setInfo(
-          "Account created. Check your email to confirm it, then log in.",
+          "Request sent. Confirm your email from the link we sent you; the admin will then review your request.",
         );
         setMode("login");
       }
-      // With a session, AuthProvider loads the profile and this page redirects.
+      // With a session, AuthProvider loads the profile and the app shows "Waiting for approval".
     } else {
       const message = await signIn(email, password);
       if (message)
@@ -126,15 +129,15 @@ export default function Login() {
             {isForgot
               ? "Reset your password"
               : isSignup
-                ? "Create your account"
-                : "Welcome back"}
+                ? "Request access"
+                : "Log in"}
           </h2>
           <p className="muted">
             {isForgot
               ? "Enter your email and we'll send you a link to choose a new password."
               : isSignup
-                ? "Start organizing your team in minutes."
-                : "Log in to see your tasks."}
+                ? "The admin reviews every request. You can log in once it's approved."
+                : "Log in to see your tasks"}
           </p>
 
           {!isForgot && (
@@ -155,7 +158,7 @@ export default function Login() {
                 className={isSignup ? "active" : ""}
                 onClick={() => switchMode("signup")}
               >
-                Sign up
+                Request access
               </button>
             </div>
           )}
@@ -204,6 +207,48 @@ export default function Login() {
             </div>
           </label>
 
+          {isSignup && (
+            <>
+              <div className="login-two">
+                <label className="field">
+                  <span>Job title</span>
+                  <input
+                    className="input"
+                    value={jobTitle}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                    placeholder="e.g. Designer"
+                    autoComplete="organization-title"
+                    maxLength={120}
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span>Phone (optional)</span>
+                  <input
+                    className="input"
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+92 300 1234567"
+                    autoComplete="tel"
+                    maxLength={40}
+                  />
+                </label>
+              </div>
+              <label className="field">
+                <span>Message for the admin (optional)</span>
+                <textarea
+                  className="input textarea"
+                  rows={2}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Which team you're joining, who asked you to sign up"
+                  maxLength={1000}
+                />
+              </label>
+            </>
+          )}
+
           {!isForgot && (
             <label className="field">
               <span className="field-label-row">
@@ -243,12 +288,12 @@ export default function Login() {
               ? isForgot
                 ? "Sending…"
                 : isSignup
-                  ? "Creating account…"
+                  ? "Sending request…"
                   : "Logging in…"
               : isForgot
                 ? "Send reset link"
                 : isSignup
-                  ? "Create account"
+                  ? "Send request"
                   : "Log in"}
             {!submitting && <Icon name="arrowRight" size={16} />}
           </button>
@@ -266,13 +311,13 @@ export default function Login() {
             </p>
           ) : (
             <p className="login-switch muted">
-              {isSignup ? "Already have an account?" : "Don't have an account?"}{" "}
+              {isSignup ? "Already approved?" : "New here?"}{" "}
               <button
                 type="button"
                 className="link-btn"
                 onClick={() => switchMode(isSignup ? "login" : "signup")}
               >
-                {isSignup ? "Log in" : "Sign up"}
+                {isSignup ? "Log in" : "Request access"}
               </button>
             </p>
           )}

@@ -13,12 +13,14 @@ import { timeAgo } from '../utils/format'
 import ActivityTab, { RecentActivity } from './AdminActivity'
 import MembersTab from './AdminMembers'
 import ProjectsTab from './AdminProjects'
+import SignupsTab from './AdminSignups'
 import SettingsTab from './AdminSettings'
 import '../styles/admin.css'
 import '../styles/dashboard.css'
 import '../styles/team.css'
 
-const ASSIGNABLE: AssignableRole[] = ['member', 'manager', 'admin']
+// Admin is not on the list: the website has one admin (migration 026).
+const ASSIGNABLE: AssignableRole[] = ['member', 'manager']
 const ROLE_HELP: Record<AssignableRole, string> = {
   admin: 'Everything, including inviting people and changing roles',
   manager: 'Assigns and manages everyone’s tasks, creates projects',
@@ -27,7 +29,7 @@ const ROLE_HELP: Record<AssignableRole, string> = {
 
 /** Organization admin: settings, invitations and the team's workload. Owners and admins only. */
 export default function Admin() {
-  const { workspaces } = useAuth()
+  const { workspaces, user } = useAuth()
   const adminOf = workspaces.filter((w) => w.member_role === 'owner' || w.member_role === 'admin')
   const [selected, setSelected] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
@@ -60,9 +62,11 @@ export default function Admin() {
               ))}
             </div>
           )}
-          <button type="button" className="btn btn-ghost" onClick={() => setCreating((c) => !c)}>
-            <Icon name="plus" size={16} /> New organization
-          </button>
+          {user?.isSiteAdmin && (
+            <button type="button" className="btn btn-ghost" onClick={() => setCreating((c) => !c)}>
+              <Icon name="plus" size={16} /> New organization
+            </button>
+          )}
         
           </>
         }
@@ -85,9 +89,10 @@ export default function Admin() {
   )
 }
 
-type TabId = 'overview' | 'members' | 'projects' | 'invites' | 'activity' | 'settings'
-const TABS: { id: TabId; label: string; icon: IconName }[] = [
+type TabId = 'overview' | 'signups' | 'members' | 'projects' | 'invites' | 'activity' | 'settings'
+const TABS: { id: TabId; label: string; icon: IconName; siteAdminOnly?: boolean }[] = [
   { id: 'overview', label: 'Overview', icon: 'layers' },
+  { id: 'signups', label: 'Sign-up requests', icon: 'user', siteAdminOnly: true },
   { id: 'members', label: 'Members', icon: 'users' },
   { id: 'projects', label: 'Projects', icon: 'folder' },
   { id: 'invites', label: 'Invites', icon: 'mail' },
@@ -98,13 +103,15 @@ const TABS: { id: TabId; label: string; icon: IconName }[] = [
 function AdminWorkspace({ workspace }: { workspace: Workspace }) {
   // The tab lives in the URL (/admin?tab=members) so it survives a refresh and can be linked to.
   const [params, setParams] = useSearchParams()
-  const tab = TABS.find((t) => t.id === params.get('tab'))?.id ?? 'overview'
+  const { user } = useAuth()
+  const tabs = TABS.filter((t) => !t.siteAdminOnly || user?.isSiteAdmin)
+  const tab = tabs.find((t) => t.id === params.get('tab'))?.id ?? 'overview'
   const overview = useApi(() => api.adminOverview(workspace.id), [workspace.id], tab === 'overview')
 
   return (
     <>
       <nav className="admin-tabs" role="tablist" aria-label="Admin sections">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
@@ -127,6 +134,8 @@ function AdminWorkspace({ workspace }: { workspace: Workspace }) {
           </div>
         </>
       )}
+
+      {tab === 'signups' && <SignupsTab defaultWorkspaceId={workspace.id} />}
 
       {tab === 'members' && <MembersTab workspace={workspace} />}
 

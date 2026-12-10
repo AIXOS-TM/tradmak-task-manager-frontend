@@ -418,6 +418,21 @@
   color: var(--text-2);
   line-height: 1.65;
 }
+.description { white-space: pre-wrap; }
+.description-view {
+  display: block;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  font: inherit;
+  cursor: text;
+}
+.description-view:hover { background: var(--surface-2, rgba(0, 0, 0, 0.03)); border-color: var(--border); }
+.description-view:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .comment-list {
   display: flex;

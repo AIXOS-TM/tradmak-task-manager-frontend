@@ -14,14 +14,15 @@ import type { Project, ProjectStatus } from '../lib/types'
 import { useStars } from '../lib/useStars'
 import { useApi } from '../lib/useApi'
 import { useApp, useCurrentUser } from '../store/useApp'
-import { formatDue, todayISO } from '../utils/format'
+import { todayISO } from '../utils/format'
 import { PROJECT_STATUS_LABELS } from '../utils/labels'
 import '../styles/projects.css'
 import '../styles/work-items.css'
 
 // Teamwork-style status filter (Active, Current, Late, Upcoming, Completed) plus health and starred.
 type Filter = 'active' | 'current' | 'late' | 'upcoming' | 'completed' | 'all' | 'starred' | ProjectStatus
-const FILTERS: Filter[] = ['active', 'current', 'late', 'upcoming', 'completed', 'all', 'starred', 'on_track', 'at_risk', 'on_hold']
+const STATUS_FILTERS: Filter[] = ['active', 'current', 'late', 'upcoming', 'completed', 'all', 'starred']
+const HEALTH_FILTERS: Filter[] = ['on_track', 'at_risk', 'on_hold']
 const FILTER_LABEL: Record<string, string> = { active: 'Active', current: 'Current', late: 'Late', upcoming: 'Upcoming', completed: 'Completed', all: 'All projects', starred: 'Starred' }
 function matches(p: Project, f: Filter, starred: string[], today: string) {
   const done = p.status === 'completed'
@@ -95,10 +96,11 @@ export default function Projects() {
     .filter((p) => matches(p, filter, starredIds, today))
     .filter((p) => !onlyMine || p.owner_id === me.id || p.members.some((m) => m.id === me.id))
     .filter((p) => !s || p.name.toLowerCase().includes(s) || (p.client?.name.toLowerCase().includes(s) ?? false) || (p.owner?.name.toLowerCase().includes(s) ?? false))
-  const totalTasks = all.reduce((n, p) => n + p.task_count, 0)
+  const count = (f: Filter) => all.filter((p) => matches(p, f, starredIds, today)).length
+  const lateCount = count('late')
 
   return (
-    <div className="page">
+    <div className="page projects-page">
       <PageHeader
         crumbs={[{ label: 'Projects' }]}
         icon="folder"
@@ -120,19 +122,40 @@ export default function Projects() {
         
           </>
         }
-        sub={<p className="muted">{projects.data ? `${all.length} projects · ${totalTasks} tasks in total` : 'Loading projects…'}</p>}
+        sub={
+          <p className="muted projects-summary">
+            {projects.data ? (
+              <>
+                {count('active')} active
+                {lateCount > 0 && <span className="is-late"> · {lateCount} late</span>} · {count('completed')} completed
+              </>
+            ) : (
+              'Loading projects…'
+            )}
+          </p>
+        }
       />
 
       <div className="projects-toolbar">
-        <span className="muted small projects-count">{projects.data ? `${visible.length} ${FILTER_LABEL[filter]?.toLowerCase() ?? PROJECT_STATUS_LABELS[filter as ProjectStatus].toLowerCase()}` : ''}</span>
         <label className="pill-select">
           <Icon name="filter" size={15} />
           <select value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="Filter projects">
-            {FILTERS.map((f) => (
-              <option key={f} value={f}>
-                {(FILTER_LABEL[f] ?? `Health: ${PROJECT_STATUS_LABELS[f as ProjectStatus]}`) + (projects.data ? ` (${all.filter((p) => matches(p, f, starredIds, today)).length})` : '')}
-              </option>
-            ))}
+            <optgroup label="Status">
+              {STATUS_FILTERS.map((f) => (
+                <option key={f} value={f}>
+                  {FILTER_LABEL[f]}
+                  {projects.data ? ` · ${count(f)}` : ''}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Health">
+              {HEALTH_FILTERS.map((f) => (
+                <option key={f} value={f}>
+                  {PROJECT_STATUS_LABELS[f as ProjectStatus]}
+                  {projects.data ? ` · ${count(f)}` : ''}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </label>
         <div className="seg-pill" role="group" aria-label="Whose projects">
@@ -145,7 +168,7 @@ export default function Projects() {
         </div>
         <label className="table-search">
           <Icon name="search" size={15} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search projects, clients, owners…" aria-label="Search projects" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search projects, clients and owners" />
         </label>
         {layout === 'table' && (
           <select className="input input-sm" value={grouping} onChange={(e) => setGrouping(e.target.value as Grouping)} aria-label="Group projects">
@@ -188,65 +211,87 @@ export default function Projects() {
               }
             />
           ) : (
-            <EmptyState icon="folder" title={filter === 'starred' ? 'No starred projects yet' : s ? `No projects match “${q}”` : 'No projects with this status'} text={filter === 'starred' ? 'Click the ☆ on a project to keep it at the top of the sidebar.' : undefined} />
+            <EmptyState icon="folder" title={filter === 'starred' ? 'No starred projects yet' : s ? `No projects match “${q}”` : 'No projects with this status'} text={filter === 'starred' ? 'Star a project to keep it at the top of the sidebar' : undefined} />
           )}
         </div>
       ) : layout === 'table' ? (
         <ProjectTable projects={visible} starredIds={starredIds} grouping={grouping} />
       ) : (
-        <div className="project-grid">
-          {visible.map((p) => {
-            const pct = p.task_count ? Math.round((p.done_count / p.task_count) * 100) : 0
-            return (
+        <>
+          <p className="table-summary muted small">
+            {visible.length} project{visible.length === 1 ? '' : 's'}
+          </p>
+          <div className="project-grid">
+            {visible.map((p) => (
               <Link key={p.id} to={`/projects/${p.id}`} className="card project-card">
-                <span className="project-accent" style={{ background: p.color }} />
                 <div className="project-card-top">
-                  <span className="project-icon" style={{ background: `${p.color}1a`, color: p.color }}>
-                    <Icon name="folder" size={20} />
-                  </span>
-                  <span className="project-card-badges">
-                    <ProjectStatusBadge status={p.status} />
-                    <StarButton projectId={p.id} name={p.name} starredIds={starredIds} size={16} />
-                  </span>
+                  <span className="dot" style={{ background: p.color }} aria-hidden="true" />
+                  <h2 className="truncate">{p.name}</h2>
+                  {p.is_private && <Icon name="lock" size={14} />}
+                  <StarButton projectId={p.id} name={p.name} starredIds={starredIds} size={16} />
                 </div>
-                <h2>{p.name}</h2>
-                {p.client && (
-                  <span className="project-client small">
-                    <span className="dot" style={{ background: p.client.color }} />
-                    {p.client.name}
-                  </span>
-                )}
-                <p className="muted project-desc">{p.description || 'No description.'}</p>
-
-                <div className="progress-row">
-                  <span className="small muted">Progress</span>
-                  <span className="small strong">{pct}%</span>
+                <div className="project-meta small">
+                  <span className="truncate">{p.client ? p.client.name : 'Internal'}</span>
+                  <ProjectStatusBadge status={p.status} />
                 </div>
-                <div className="progress">
-                  <span style={{ width: `${pct}%`, background: p.color }} />
-                </div>
-
+                {p.description && <p className="muted project-desc">{p.description}</p>}
+                <Schedule p={p} today={today} />
                 <div className="project-card-foot">
                   <span className="project-stat">
-                    <Icon name="tasks" size={15} />
-                    {p.task_count} task{p.task_count === 1 ? '' : 's'}
-                    <span className="muted">· {p.open_count} open</span>
+                    {p.open_count} open <span className="muted">of {p.task_count}</span>
                   </span>
-                  <AvatarStack users={p.members} max={4} size={26} />
-                </div>
-                <div className="project-due small muted">
-                  <Icon name="calendar" size={14} />
-                  {p.due_date ? `${p.status === 'completed' ? 'Finished' : 'Due'} ${formatDue(p.due_date)}` : 'No due date'}
+                  <DueText p={p} today={today} />
+                  <AvatarStack users={p.members} max={4} size={24} />
                 </div>
               </Link>
-            )
-          })}
-        </div>
+            ))}
+          </div>
+        </>
       )}
 
       {showNew && <NewProjectModal onClose={() => setShowNew(false)} />}
       {showTemplates && <UseTemplateModal onClose={() => setShowTemplates(false)} />}
     </div>
+  )
+}
+
+const DAY = 86400000
+const dayDiff = (from: string, to: string) => Math.round((new Date(`${to}T00:00`).getTime() - new Date(`${from}T00:00`).getTime()) / DAY)
+const shortDate = (d: string, year = false) => new Date(`${d}T00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) })
+
+/**
+ * Work done against time used: the bar is the share of tasks finished, the tick is where today
+ * falls between the start and due dates. A bar well behind the tick turns amber.
+ */
+function Schedule({ p, today }: { p: Project; today: string }) {
+  const pct = p.task_count ? Math.round((p.done_count / p.task_count) * 100) : 0
+  const done = p.status === 'completed'
+  const span = p.start_date && p.due_date ? dayDiff(p.start_date, p.due_date) : 0
+  const used = !done && span > 0 && p.start_date! <= today ? Math.min(1, dayDiff(p.start_date!, today) / span) : null
+  const behind = used !== null && p.task_count > 0 && pct / 100 < used - 0.15
+  const title = `${pct}% of tasks done${used !== null ? ` · ${Math.round(used * 100)}% of the time used` : ''}`
+  return (
+    <span className={`sched${behind ? ' is-behind' : ''}${done ? ' is-done' : ''}`} title={title}>
+      <span className="sched-track">
+        <span className="sched-fill" style={{ width: `${pct}%` }} />
+        {used !== null && <span className="sched-today" style={{ left: `${used * 100}%` }} />}
+      </span>
+      <span className="sched-pct num">{pct}%</span>
+    </span>
+  )
+}
+
+/** "Due Dec 18", or "Dec 18 · 3d late" in red when it has passed. */
+function DueText({ p, today, long = false }: { p: Project; today: string; long?: boolean }) {
+  if (!p.due_date) return <span className="due-text muted">{long ? '—' : 'No due date'}</span>
+  const done = p.status === 'completed'
+  const late = !done && p.due_date < today ? dayDiff(p.due_date, today) : 0
+  return (
+    <span className={`due-text num${late ? ' is-late' : ''}`}>
+      {!long && (done ? 'Finished ' : late ? '' : 'Due ')}
+      {shortDate(p.due_date, long)}
+      {late > 0 && ` · ${late}d late`}
+    </span>
   )
 }
 
@@ -258,6 +303,7 @@ const STATUS_RANK: Record<ProjectStatus, number> = { at_risk: 0, on_hold: 1, on_
 
 function ProjectTable({ projects, starredIds, grouping }: { projects: Project[]; starredIds: string[]; grouping: Grouping }) {
   const navigate = useNavigate()
+  const today = todayISO()
   const [chosen, setChosen] = useState<PCol[]>(() => {
     try {
       const v = JSON.parse(localStorage.getItem(PCOLS_KEY) ?? 'null') as unknown
@@ -369,7 +415,6 @@ function ProjectTable({ projects, starredIds, grouping }: { projects: Project[];
                 </tr>
               )}
               {g.rows.map((p) => {
-                const pct = p.task_count ? Math.round((p.done_count / p.task_count) * 100) : 0
                 return (
                   <tr key={p.id} className="wt-row" onClick={() => navigate(`/projects/${p.id}`)}>
                     <td className="col-check" onClick={(e) => e.stopPropagation()}>
@@ -387,17 +432,10 @@ function ProjectTable({ projects, starredIds, grouping }: { projects: Project[];
                         {c === 'client' && (p.client ? <span className="cell-project"><span className="dot" style={{ background: p.client.color }} /><span className="truncate">{p.client.name}</span></span> : <span className="muted">Internal</span>)}
                         {c === 'owner' && (p.owner ? <span className="with-avatar"><Avatar user={p.owner} size={20} /><span className="truncate">{p.owner.name}</span></span> : <span className="muted">—</span>)}
                         {c === 'status' && <ProjectStatusBadge status={p.status} />}
-                        {c === 'progress' && (
-                          <span className="cell-progress">
-                            <span className="progress">
-                              <span style={{ width: `${pct}%`, background: p.color }} />
-                            </span>
-                            <span className="small">{pct}%</span>
-                          </span>
-                        )}
-                        {c === 'open' && <span className="small">{p.open_count} <span className="muted">/ {p.task_count}</span></span>}
-                        {c === 'start' && <span className="small">{date(p.start_date)}</span>}
-                        {c === 'due' && <span className="small">{date(p.due_date)}</span>}
+                        {c === 'progress' && <Schedule p={p} today={today} />}
+                        {c === 'open' && <span className="num">{p.open_count} <span className="muted">/ {p.task_count}</span></span>}
+                        {c === 'start' && <span className="num">{date(p.start_date)}</span>}
+                        {c === 'due' && <DueText p={p} today={today} long />}
                         {c === 'team' && (p.members.length ? <AvatarStack users={p.members} max={4} size={22} /> : <span className="muted">—</span>)}
                       </td>
                     ))}
@@ -412,7 +450,7 @@ function ProjectTable({ projects, starredIds, grouping }: { projects: Project[];
   )
 }
 
-const COLORS = ['#4f46e5', '#0891b2', '#059669', '#d97706', '#db2777', '#7c3aed', '#e11d48', '#475569']
+const COLORS = ['#4461d7', '#0891b2', '#059669', '#d97706', '#db2777', '#7c3aed', '#e11d48', '#475569']
 
 export function NewProjectModal({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()

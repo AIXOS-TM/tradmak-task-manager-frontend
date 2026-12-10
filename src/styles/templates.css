@@ -135,3 +135,107 @@
   font-weight: 600;
   color: var(--text);
 }
+
+/* ===========================================================================
+   Templates page clean-up (Dec 2026). Scoped to .templates-page; the picker
+   modal keeps its own look.
+   =========================================================================== */
+.templates-page .num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.templates-page .time-bar {
+  margin-bottom: 8px;
+}
+.templates-page .tpl-section {
+  margin: 32px 0 12px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text);
+}
+.templates-page .tpl-section:first-of-type {
+  margin-top: 16px;
+}
+.templates-page .tpl-cats {
+  margin-bottom: 8px;
+}
+.templates-page .tpl-cat + .tpl-cat {
+  margin-top: 8px;
+}
+.templates-page .tpl-cat-title {
+  margin: 24px 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.templates-page .tpl-cat-title .muted {
+  margin-left: 4px;
+}
+.templates-page .tpl-grid {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+.templates-page .tpl-card {
+  gap: 12px;
+  padding: 20px;
+  border-radius: 12px;
+}
+.templates-page .tpl-top {
+  justify-content: flex-start;
+}
+.templates-page .tpl-top .dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.templates-page .tpl-top strong {
+  font-size: 15px;
+  font-weight: 500;
+}
+.templates-page .tpl-desc {
+  line-height: 1.5;
+}
+.templates-page .tpl-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.templates-page .tpl-facts div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.templates-page .tpl-facts dt {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.templates-page .tpl-facts dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  color: var(--text);
+}
+.templates-page .tpl-roles-line {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.templates-page .tpl-actions {
+  padding-top: 0;
+}
+
+/* Task templates and recurring tasks: a plain icon, not a coloured tile */
+.templates-page .rule-icon {
+  width: 20px;
+  height: 20px;
+  background: none;
+  color: var(--text-3);
+}

@@ -115,3 +115,228 @@
   color: var(--text-2);
   font-weight: 500;
 }
+
+/* ===========================================================================
+   Projects page clean-up (Dec 2026). Scoped to .projects-page so other pages
+   keep their look. 4px grid, neutral chrome, the brand blue only on the
+   primary action and the selection, dates and counts in mono.
+   =========================================================================== */
+.projects-page .num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.projects-page .projects-summary .is-late {
+  color: var(--danger-text);
+}
+
+/* Toolbar: one control shape. 32px tall, 8px corners, hairline border */
+.projects-page .projects-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.projects-page .projects-toolbar .pill-select,
+.projects-page .projects-toolbar .table-search,
+.projects-page .projects-toolbar select.input-sm {
+  height: 32px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.projects-page .projects-toolbar .pill-select select,
+.projects-page .projects-toolbar .table-search input {
+  font-size: 13px;
+}
+.projects-page .projects-toolbar .table-search {
+  flex: 0 1 240px;
+}
+.projects-page .projects-toolbar .pill-select:focus-within,
+.projects-page .projects-toolbar .table-search:focus-within,
+.projects-page .projects-toolbar select.input-sm:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+.projects-page .projects-toolbar .seg-pill,
+.projects-page .projects-toolbar .segmented {
+  height: 32px;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 8px;
+  background: var(--track);
+}
+.projects-page .projects-toolbar .seg-pill button,
+.projects-page .projects-toolbar .segmented > button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-2);
+  box-shadow: none;
+}
+.projects-page .projects-toolbar .seg-pill button.on,
+.projects-page .projects-toolbar .segmented > button.active {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  box-shadow: 0 0 0 1px var(--border);
+}
+.projects-page .projects-toolbar .segmented {
+  margin-left: auto;
+}
+.projects-page .table-summary {
+  margin: 0 0 8px;
+}
+
+/* Health: a quiet dot and a word, not a filled pill */
+.projects-page .badge[class*='project-'] {
+  height: auto;
+  padding: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-2);
+}
+.projects-page .badge.project-on_track .badge-dot { color: var(--success); }
+.projects-page .badge.project-at_risk .badge-dot { color: var(--danger); }
+.projects-page .badge.project-on_hold .badge-dot { color: var(--warning); }
+.projects-page .badge.project-completed .badge-dot { color: var(--text-3); }
+
+/* Work done vs time used */
+.projects-page .sched {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 120px;
+}
+.projects-page .sched-track {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--track);
+}
+.projects-page .sched-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.projects-page .sched.is-behind .sched-fill {
+  background: var(--warning);
+}
+.projects-page .sched.is-done .sched-fill {
+  background: var(--text-3);
+}
+.projects-page .sched-today {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text);
+}
+.projects-page .sched-pct {
+  width: 32px;
+  text-align: right;
+  color: var(--text-2);
+}
+.projects-page .due-text {
+  white-space: nowrap;
+  color: var(--text-2);
+}
+.projects-page .due-text.is-late {
+  color: var(--danger-text);
+}
+
+/* Cards */
+.projects-page .project-grid {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+.projects-page .project-card {
+  gap: 12px;
+  padding: 20px;
+  border-radius: 12px;
+  transition: border-color 0.15s var(--ease);
+}
+.projects-page .project-card:hover {
+  transform: none;
+  box-shadow: none;
+  border-color: var(--border-strong);
+}
+.projects-page .project-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.projects-page .project-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-3);
+}
+.projects-page .project-card-top .dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.projects-page .project-card h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text);
+}
+.projects-page .project-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: -4px;
+  color: var(--text-2);
+}
+.projects-page .project-desc {
+  min-height: 0;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.projects-page .project-card .sched {
+  margin-top: 4px;
+}
+.projects-page .project-card-foot {
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+.projects-page .project-stat {
+  font-size: 13px;
+  font-weight: 500;
+}
+.projects-page .project-card-foot .due-text {
+  margin-left: auto;
+  font-size: 12px;
+}
+
+/* Table */
+.projects-page .project-table th {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+.projects-page .project-table td {
+  height: 52px;
+}
+.projects-page .project-table .group-row td {
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--surface-2);
+}

@@ -4,7 +4,8 @@ import { api, AUTH_EXPIRED_EVENT, errorMessage } from '../lib/api'
 import { clearCache, readCache, resetShared, setCacheUser, writeCache } from '../lib/cache'
 import { supabase } from '../lib/supabase'
 import type { JoinedWorkspace, User, Workspace } from '../lib/types'
-import { AuthContext, type AuthContextValue, type AuthStatus, type SignUpResult } from './context'
+import { notifyAdminOfSignup } from '../lib/signups'
+import { AuthContext, type AuthContextValue, type AuthStatus, type SignUpDetails, type SignUpResult } from './context'
 
 interface ProfileState {
   /** Which signed-in user this profile belongs to. */
@@ -106,17 +107,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return error ? error.message : null
   }, [])
 
-  const signUp = useCallback(async (name: string, email: string, password: string): Promise<SignUpResult> => {
+  const signUp = useCallback(async (name: string, email: string, password: string, details: SignUpDetails = {}): Promise<SignUpResult> => {
     if (!supabase) return { error: NOT_CONFIGURED }
     setNotice(null)
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       // "name" fills the profile; "app" marks this app's signups on the shared Supabase instance.
-      options: { data: { name: name.trim(), app: 'taskapp' } },
+      // job_title / phone / message go into the sign-up request the admin reviews (migration 026).
+      options: { data: { name: name.trim(), app: 'taskapp', job_title: details.jobTitle?.trim() ?? '', phone: details.phone?.trim() ?? '', message: details.message?.trim() ?? '' } },
     })
     if (error) return { error: error.message }
     if (data.user && data.user.identities?.length === 0) return { error: 'An account with that email already exists.' }
+    // Email the admin (best effort: the in-app notification is created by the database anyway).
+    if (data.session) void notifyAdminOfSignup(data.session.access_token)
     return data.session ? {} : { needsConfirmation: true }
   }, [])
 

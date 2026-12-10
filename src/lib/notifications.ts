@@ -21,6 +21,7 @@ export type NotificationKind =
   | 'project_added'
   | 'meeting_ready'
   | 'automation'
+  | 'signup_request'
 
 export interface AppNotification {
   id: string

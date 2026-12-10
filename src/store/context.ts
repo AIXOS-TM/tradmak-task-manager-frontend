@@ -35,6 +35,13 @@ export const AppContext = createContext<AppContextValue | null>(null)
  */
 export type AuthStatus = 'loading' | 'signed_out' | 'error' | 'ready'
 
+/** Extra sign-up details the admin sees when reviewing the request. */
+export interface SignUpDetails {
+  jobTitle?: string
+  phone?: string
+  message?: string
+}
+
 export interface SignUpResult {
   error?: string
   /** True when the server requires email confirmation before the first login. */
@@ -54,7 +61,7 @@ export interface AuthContextValue {
   /** Invited by email and hasn't filled in the Welcome form (name, password) yet. */
   needsWelcome: boolean
   signIn: (email: string, password: string) => Promise<string | null>
-  signUp: (name: string, email: string, password: string) => Promise<SignUpResult>
+  signUp: (name: string, email: string, password: string, details?: SignUpDetails) => Promise<SignUpResult>
   signOut: () => Promise<void>
   refreshProfile: () => void
   clearNotice: () => void

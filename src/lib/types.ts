@@ -17,11 +17,17 @@ export interface UserRef {
   avatar_color: string
 }
 
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected'
+
 export interface User extends UserRef {
   email: string
   /** Job title, e.g. "Team Manager". */
   role: string
   created_at: string
+  /** Sign-ups wait for the website admin's approval (migration 026). Missing before 026 = approved. */
+  approval: ApprovalStatus
+  /** The one website admin: approves sign-ups and is admin in every organization. */
+  isSiteAdmin: boolean
 }
 
 export interface Workspace {
