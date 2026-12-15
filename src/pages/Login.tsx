@@ -86,7 +86,7 @@ export default function Login() {
           <span className="brand-mark">
             <Icon name="check" size={18} strokeWidth={3} />
           </span>
-          Tradmak Tasks
+          WorkCUE
         </div>
         <div className="login-hero-body">
           <h1>Turn meetings into work that gets done</h1>
@@ -121,7 +121,7 @@ export default function Login() {
             </li>
           </ul>
         </div>
-        <div className="login-hero-foot">© {YEAR} Tradmak</div>
+        <div className="login-hero-foot">© {YEAR} WorkCUE</div>
       </section>
 
       <section className="login-form-wrap">
@@ -130,7 +130,7 @@ export default function Login() {
             <span className="brand-mark">
               <Icon name="check" size={16} strokeWidth={3} />
             </span>
-            Tradmak Tasks
+            WorkCUE
           </div>
           <h2>
             {isForgot

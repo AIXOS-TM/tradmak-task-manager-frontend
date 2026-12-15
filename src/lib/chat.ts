@@ -99,7 +99,7 @@ interface MessageRow {
 }
 
 /** Fired in this tab after a chat was marked as read (the sidebar badge listens). */
-export const CHAT_READ_EVENT = 'tradmak:chat-read'
+export const CHAT_READ_EVENT = 'workcue:chat-read'
 
 export const MESSAGE_PAGE = 50
 const MAX_MESSAGE = 4000

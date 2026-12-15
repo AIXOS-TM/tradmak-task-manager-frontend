@@ -459,7 +459,7 @@ function NewOrganizationForm({ onCreated, onCancel }: { onCreated: (id: string) 
       <div className="admin-invite-row">
         <label className="field admin-grow">
           <span>Organization name</span>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Tradmak Marketing" maxLength={120} required autoFocus />
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. WorkCUE Marketing" maxLength={120} required autoFocus />
         </label>
         <button type="button" className="btn btn-ghost" onClick={onCancel}>
           Cancel

@@ -32,7 +32,7 @@ export default function CreateOrganization() {
           <span className="brand-mark">
             <Icon name="check" size={16} strokeWidth={3} />
           </span>
-          Tradmak Tasks
+          WorkCUE
         </div>
         <div>
           <h1>Create your organization</h1>
@@ -43,7 +43,7 @@ export default function CreateOrganization() {
 
         <label className="field">
           <span>Organization name</span>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Tradmak" maxLength={120} required autoFocus />
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. WorkCUE" maxLength={120} required autoFocus />
         </label>
 
         <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={saving || !name.trim()}>

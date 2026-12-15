@@ -103,8 +103,8 @@ async function main() {
     info = await transport.sendMail({
       from,
       to,
-      subject: 'Tradmak Tasks test email',
-      text: `This is a test email from Tradmak Tasks.\n\nSent from ${env.SMTP_USER} via ${env.SMTP_HOST} at ${new Date().toLocaleString()}.`,
+      subject: 'WorkCUE test email',
+      text: `This is a test email from WorkCUE.\n\nSent from ${env.SMTP_USER} via ${env.SMTP_HOST} at ${new Date().toLocaleString()}.`,
     })
   } catch (err) {
     fail('send', `${err.code ?? ''} ${err.response ?? err.message}`, 'the server refused the message; read the smtp lines above')

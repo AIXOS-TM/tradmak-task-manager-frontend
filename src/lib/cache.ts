@@ -56,7 +56,7 @@ export function resetShared() {
 // ---------------------------------------------------------------------
 // 2. Page cache
 // ---------------------------------------------------------------------
-const PREFIX = 'tradmak.cache.'
+const PREFIX = 'workcue.cache.'
 const MAX_PERSISTED_CHARS = 400_000
 const memory = new Map<string, unknown>()
 let cacheUser: string | null = null

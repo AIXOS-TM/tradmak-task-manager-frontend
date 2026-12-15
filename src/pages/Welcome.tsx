@@ -49,7 +49,7 @@ function Brand() {
       <span className="brand-mark">
         <Icon name="check" size={16} strokeWidth={3} />
       </span>
-      Tradmak Tasks
+      WorkCUE
     </div>
   )
 }
