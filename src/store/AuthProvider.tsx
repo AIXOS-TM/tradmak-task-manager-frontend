@@ -117,8 +117,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // job_title / phone / message go into the sign-up request the admin reviews (migration 026).
       options: { data: { name: name.trim(), app: 'taskapp', job_title: details.jobTitle?.trim() ?? '', phone: details.phone?.trim() ?? '', message: details.message?.trim() ?? '' } },
     })
-    if (error) return { error: error.message }
-    if (data.user && data.user.identities?.length === 0) return { error: 'An account with that email already exists.' }
+    const exists = "This email already has an account. Use Log in (or Forgot password). If you requested access before, the admin still needs to approve it."
+    if (error) return { error: /already (registered|exists)/i.test(error.message) || (error as { code?: string }).code === 'user_already_exists' ? exists : error.message }
+    if (data.user && data.user.identities?.length === 0) return { error: exists }
     // Email the admin (best effort: the in-app notification is created by the database anyway).
     if (data.session) void notifyAdminOfSignup(data.session.access_token)
     return data.session ? {} : { needsConfirmation: true }
