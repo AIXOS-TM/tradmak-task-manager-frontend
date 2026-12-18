@@ -131,7 +131,7 @@ function WelcomeCard({ name, role, onStart, onSkip }: { name: string; role: Tour
             <Icon name="check" size={26} strokeWidth={3} />
           </span>
         </div>
-        <p className="welcome-eyebrow">Welcome to Tradmak Tasks</p>
+        <p className="welcome-eyebrow">Welcome to WorkCUE</p>
         <h2 id="welcome-title">Hi {name.split(' ')[0] || 'there'}, welcome</h2>
         <span className="welcome-role">
           <Icon name="user" size={13} /> You’re {role === 'admin' ? 'an' : 'a'} {ROLE_INTRO[role].label.toLowerCase()}
@@ -432,7 +432,7 @@ function Checklist({
       <header className="checklist-head">
         <div>
           <h3 id="checklist-title">{all ? 'You’re all set' : 'Getting started'}</h3>
-          <p>{all ? 'You know your way around Tradmak Tasks.' : `${count} of ${items.length} done. Each step takes a minute.`}</p>
+          <p>{all ? 'You know your way around WorkCUE.' : `${count} of ${items.length} done. Each step takes a minute.`}</p>
         </div>
         <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label="Minimize checklist">
           <Icon name="chevronRight" size={16} className="checklist-min" />

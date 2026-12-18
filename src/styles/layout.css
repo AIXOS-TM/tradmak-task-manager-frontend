@@ -1475,8 +1475,8 @@ button.ph-tab {
   margin-left: auto;
 }
 .topbar-user {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
 }
 
 .sidebar {
@@ -1632,8 +1632,9 @@ button.ph-tab {
   height: 11px;
 }
 .topbar-user {
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   overflow: hidden;
   border-radius: 9999px;
 }
@@ -3464,4 +3465,24 @@ button.ph-tab {
 .topbar .topbar-actions .ask-ai-pill svg {
   width: 14px;
   height: 14px;
+}
+
+/* Menus that open from the top bar (profile, notifications, help, quick add) sit on the page's
+   own surface, so they must not inherit the navy bar's light text: in light mode that made the
+   profile menu white-on-white. */
+.topbar .dropdown,
+.topbar [role='menu'],
+.topbar [role='dialog'] {
+  color: var(--text);
+}
+.topbar .dropdown .icon-btn,
+.topbar [role='menu'] .icon-btn,
+.topbar [role='dialog'] .icon-btn {
+  color: var(--text-2);
+}
+.topbar .dropdown .icon-btn:hover,
+.topbar [role='menu'] .icon-btn:hover,
+.topbar [role='dialog'] .icon-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
 }

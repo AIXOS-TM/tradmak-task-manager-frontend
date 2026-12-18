@@ -12,7 +12,7 @@
  * the caller's own token, so Row Level Security decides what they can see.
  *
  * Server-only settings (never VITE_/NEXT_PUBLIC_):
- *   SMTP_HOST, SMTP_PORT (587 or 465), SMTP_USER, SMTP_PASS, MAIL_FROM (e.g. "Tradmak Tasks <noreply@tradmak.com>"),
+ *   SMTP_HOST, SMTP_PORT (587 or 465), SMTP_USER, SMTP_PASS, MAIL_FROM (e.g. "WorkCUE <noreply@tradmak.com>"),
  *   APP_URL (e.g. https://tasks.tradmak.com; defaults to the address the request came from).
  */
 
@@ -39,7 +39,7 @@ function mailer() {
 function page(title: string, lines: string[], button?: { label: string; url: string }) {
   return `<!doctype html><html><body style="margin:0;padding:24px;background:#f5f7fa;font-family:Segoe UI,Arial,sans-serif;color:#0b0f1f">
 <div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #edeff5;border-radius:12px;padding:28px">
-<p style="margin:0 0 16px;font-size:13px;color:#64697d">Tradmak Tasks</p>
+<p style="margin:0 0 16px;font-size:13px;color:#64697d">WorkCUE</p>
 <h1 style="margin:0 0 16px;font-size:20px;font-weight:600">${esc(title)}</h1>
 ${lines.map((l) => `<p style="margin:0 0 12px;font-size:14px;line-height:1.5">${l}</p>`).join('\n')}
 ${button ? `<p style="margin:20px 0 0"><a href="${esc(button.url)}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#4461d7;color:#fff;text-decoration:none;font-size:14px">${esc(button.label)}</a></p>` : ''}
@@ -102,7 +102,7 @@ export async function POST(request: Request): Promise<Response> {
       if (body.kind === 'test') {
         const adminEmail = await rpc<string>('site_admin_email')
         if (!adminEmail) return fail(404, 'The admin has no email address.')
-        await send(adminEmail, 'Tradmak Tasks: test email', page('Email works', ['This test email was sent from Tradmak Tasks. Sign-up emails will arrive like this one.']))
+        await send(adminEmail, 'WorkCUE: test email', page('Email works', ['This test email was sent from WorkCUE. Sign-up emails will arrive like this one.']))
         return json(200, { sent: true, to: adminEmail })
       }
       if (!isUuid(body.user_id)) return fail(400, 'Which request?')
@@ -112,18 +112,18 @@ export async function POST(request: Request): Promise<Response> {
       if (req.status === 'approved') {
         await send(
           String(req.email),
-          'Your Tradmak Tasks account is approved',
+          'Your WorkCUE account is approved',
           page(`Hi ${name}, you're in`, [
-            'Your request to join Tradmak Tasks was approved. Log in with the email and password you signed up with.',
+            'Your request to join WorkCUE was approved. Log in with the email and password you signed up with.',
             req.decision_note ? `<b>Note from the admin:</b> ${esc(req.decision_note)}` : '',
           ].filter(Boolean), { label: 'Log in', url: `${appUrl}/login` }),
         )
       } else if (req.status === 'rejected') {
         await send(
           String(req.email),
-          'Your Tradmak Tasks sign-up request',
+          'Your WorkCUE sign-up request',
           page(`Hi ${name}`, [
-            'Your request to join Tradmak Tasks was not approved.',
+            'Your request to join WorkCUE was not approved.',
             req.decision_note ? `<b>Note from the admin:</b> ${esc(req.decision_note)}` : 'If you think this is a mistake, contact your team admin.',
           ]),
         )

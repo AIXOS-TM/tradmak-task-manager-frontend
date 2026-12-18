@@ -296,11 +296,11 @@ export default function Layout() {
         <button type="button" className="icon-btn menu-btn" onClick={toggleMenu} aria-label={collapsed ? 'Expand the sidebar' : 'Toggle the sidebar'} title={`${collapsed ? 'Expand' : 'Collapse'} sidebar (Ctrl + B)`}>
           <Icon name="menu" />
         </button>
-        <NavLink to="/home" className="topbar-brand" aria-label="Tradmak Tasks home">
+        <NavLink to="/home" className="topbar-brand" aria-label="WorkCUE home">
           <span className="brand-mark">
             <Icon name="check" size={15} strokeWidth={3} />
           </span>
-          <span className="brand-name">Tradmak Tasks</span>
+          <span className="brand-name">WorkCUE</span>
         </NavLink>
         <div className="topbar-center">
           <GlobalSearch />
@@ -471,7 +471,7 @@ function UserMenu({ onSignOut, isAdmin }: { onSignOut: () => void; isAdmin: bool
   return (
     <div className="notif user-menu" ref={ref}>
       <button type="button" className="topbar-user" onClick={() => setOpen((o) => !o)} aria-label="Your account" aria-expanded={open}>
-        <Avatar user={currentUser} size={24} />
+        <Avatar user={currentUser} size={32} />
       </button>
       {open && (
         <div className="dropdown user-menu-pop" role="menu">
@@ -612,7 +612,7 @@ function Notifications() {
   const showReminders = tab === 'unread' && (kind === 'all' || kind === 'tasks')
   const remindersNew = remindersSeen === 0 ? reminders.length : 0
 
-  // "(3) Tradmak Tasks" in the browser tab while something is unread.
+  // "(3) WorkCUE" in the browser tab while something is unread.
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\+?\)\s*/, '')
     document.title = unread > 0 ? `(${unread > 99 ? '99+' : unread}) ${base}` : base

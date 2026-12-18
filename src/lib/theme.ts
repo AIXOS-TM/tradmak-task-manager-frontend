@@ -7,8 +7,8 @@
 import { useEffect, useState } from 'react'
 
 export type ThemeChoice = 'light' | 'dark' | 'system'
-const KEY = 'tradmak.theme'
-const CHANGE_EVENT = 'tradmak:theme'
+const KEY = 'workcue.theme'
+const CHANGE_EVENT = 'workcue:theme'
 const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
 
 export function getThemeChoice(): ThemeChoice {

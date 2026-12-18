@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { api, AUTH_EXPIRED_EVENT, errorMessage } from '../lib/api'
+import { api, AUTH_EXPIRED_EVENT, errorMessage, ProfileMissingError } from '../lib/api'
 import { clearCache, readCache, resetShared, setCacheUser, writeCache } from '../lib/cache'
 import { supabase } from '../lib/supabase'
 import type { JoinedWorkspace, User, Workspace } from '../lib/types'
@@ -12,6 +12,8 @@ interface ProfileState {
   userId: string
   data: Me | null
   error: string | null
+  /** Signed in, but no Task Manager profile for this account (it was made in another project). */
+  missing?: boolean
   /** Organizations joined through an invite during this visit (for the Welcome page). */
   joined: JoinedWorkspace[]
 }
@@ -76,6 +78,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setProfile((prev) => ({ userId, data: me, error: null, joined: [...(prev?.userId === userId ? prev.joined : []), ...joined] }))
         }
       } catch (err) {
+        if (!cancelled && err instanceof ProfileMissingError) {
+          setProfile({ userId, data: null, error: null, missing: true, joined: [] })
+          return
+        }
         if (!cancelled) setProfile((prev) => ({
             userId,
             data: prev?.userId === userId ? prev.data : null,
@@ -117,8 +123,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // job_title / phone / message go into the sign-up request the admin reviews (migration 026).
       options: { data: { name: name.trim(), app: 'taskapp', job_title: details.jobTitle?.trim() ?? '', phone: details.phone?.trim() ?? '', message: details.message?.trim() ?? '' } },
     })
-    if (error) return { error: error.message }
-    if (data.user && data.user.identities?.length === 0) return { error: 'An account with that email already exists.' }
+    // Supabase Auth is shared with other projects, so the account may have been made in one of them.
+    const exists = "This email already has an account, maybe from another app on our platform. Log in with that account's password (or use Forgot password); you can then request access to Task Manager."
+    if (error) return { error: /already (registered|exists)/i.test(error.message) || (error as { code?: string }).code === 'user_already_exists' ? exists : error.message }
+    if (data.user && data.user.identities?.length === 0) return { error: exists }
     // Email the admin (best effort: the in-app notification is created by the database anyway).
     if (data.session) void notifyAdminOfSignup(data.session.access_token)
     return data.session ? {} : { needsConfirmation: true }
@@ -138,6 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   let status: AuthStatus
   if (!sessionChecked) status = 'loading'
   else if (!session) status = 'signed_out'
+  else if (mine?.missing) status = 'needs_access'
   else if (mine?.data) status = 'ready'
   else if (mine?.error) status = 'error'
   else status = 'loading'

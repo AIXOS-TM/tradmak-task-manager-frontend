@@ -54,7 +54,7 @@ function useWorkspacePicker() {
         ))}
       </select>
     ) : null
-  return { workspaceId, picker }
+  return { workspaceId, setWorkspaceId, workspaces, picker }
 }
 
 function ProjectTemplatesTab() {
@@ -119,7 +119,7 @@ function ProjectTemplatesTab() {
             </ul>
           </section>
         ))}
-      {using && using !== 'pick' && <UseTemplateModal initial={{ ...using, workspace_id: using.workspace_id ?? workspaceId }} onClose={() => setUsing(null)} />}
+      {using && using !== 'pick' && <UseTemplateModal initial={using} defaultWorkspaceId={workspaceId} onClose={() => setUsing(null)} />}
     </>
   )
 }
@@ -128,7 +128,7 @@ function TaskTemplatesTab() {
   const { showToast } = useApp()
   const me = useCurrentUser()
   const { canManageWork } = usePermissions()
-  const { workspaceId, picker } = useWorkspacePicker()
+  const { workspaceId, setWorkspaceId, workspaces, picker } = useWorkspacePicker()
   const list = useApi(() => templates.taskTemplates(workspaceId), [workspaceId], !!workspaceId, { cache: 'task-templates' })
   const [name, setName] = useState('')
   const [title, setTitle] = useState('')
@@ -194,6 +194,16 @@ function TaskTemplatesTab() {
       </section>
       <form className="card rule-form" onSubmit={add}>
         <h3>New task template</h3>
+        <label className="field">
+          <span>Organization</span>
+          <select className="input" value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} required>
+            {workspaces.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="field">
           <span>Task title</span>
           <input id="tt-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Set up a new client" required maxLength={200} />

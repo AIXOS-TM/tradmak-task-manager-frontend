@@ -69,11 +69,11 @@ export function TemplateCard({ t, onUse, onDelete, plain = false }: { t: Project
 }
 
 /** Pick a template (or start from the one given) and create a project from it. */
-export function UseTemplateModal({ initial, onClose }: { initial?: ProjectTemplate; onClose: () => void }) {
+export function UseTemplateModal({ initial, defaultWorkspaceId, onClose }: { initial?: ProjectTemplate; defaultWorkspaceId?: string; onClose: () => void }) {
   const navigate = useNavigate()
   const { showToast, invalidate } = useApp()
   const { projectWorkspaces } = usePermissions()
-  const [workspaceId, setWorkspaceId] = useState(initial?.workspace_id ?? projectWorkspaces[0]?.id ?? '')
+  const [workspaceId, setWorkspaceId] = useState(initial?.workspace_id ?? defaultWorkspaceId ?? projectWorkspaces[0]?.id ?? '')
   const saved = useApi(() => templates.projectTemplates(workspaceId), [workspaceId], !!workspaceId && !initial)
   const [tpl, setTpl] = useState<ProjectTemplate | null>(initial ?? null)
   const members = useApi(() => api.users(workspaceId), [workspaceId], !!workspaceId)
@@ -126,10 +126,23 @@ export function UseTemplateModal({ initial, onClose }: { initial?: ProjectTempla
         </header>
         <div className="modal-body">
           {error && <p className="form-error">{error}</p>}
-          {projectWorkspaces.length > 1 && !tpl?.workspace_id && (
+          {/* Always asked. A saved template belongs to one organization, so its projects go there. */}
+          {projectWorkspaces.length > 0 && (
             <label className="field">
               <span>Organization</span>
-              <select id="ut-workspace" className="input" value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)}>
+              <select
+                id="ut-workspace"
+                className="input"
+                value={workspaceId}
+                disabled={!!tpl?.workspace_id}
+                onChange={(e) => {
+                  // People and clients differ per organization: pick them again.
+                  setWorkspaceId(e.target.value)
+                  setRoles({})
+                  setClientId('')
+                }}
+                required
+              >
                 {projectWorkspaces.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name}

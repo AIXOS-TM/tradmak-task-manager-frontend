@@ -13,6 +13,8 @@ export default function Login() {
   const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [phone, setPhone] = useState("");
@@ -25,7 +27,8 @@ export default function Login() {
   const isForgot = mode === "forgot";
 
   // Already signed in: go straight to the app.
-  if (status === "ready") return <Navigate to="/dashboard" replace />;
+  // (needs_access: an account from another project; the app shows "Request access".)
+  if (status === "ready" || status === "needs_access") return <Navigate to="/dashboard" replace />;
   if (session && status === "loading")
     return <FullPageLoader label="Signing you in…" />;
 
@@ -51,6 +54,11 @@ export default function Login() {
         setError(errorMessage(err));
       }
     } else if (isSignup) {
+      if (password !== confirm) {
+        setError("The passwords don't match.");
+        setSubmitting(false);
+        return;
+      }
       const result = await signUp(name, email, password, { jobTitle, phone, message });
       if (result.error) setError(result.error);
       else if (result.needsConfirmation) {
@@ -79,7 +87,7 @@ export default function Login() {
           <span className="brand-mark">
             <Icon name="check" size={18} strokeWidth={3} />
           </span>
-          Tradmak Tasks
+          WorkCUE
         </div>
         <div className="login-hero-body">
           <h1>Turn meetings into work that gets done</h1>
@@ -114,7 +122,7 @@ export default function Login() {
             </li>
           </ul>
         </div>
-        <div className="login-hero-foot">© {YEAR} Tradmak</div>
+        <div className="login-hero-foot">© {YEAR} WorkCUE</div>
       </section>
 
       <section className="login-form-wrap">
@@ -123,7 +131,7 @@ export default function Login() {
             <span className="brand-mark">
               <Icon name="check" size={16} strokeWidth={3} />
             </span>
-            Tradmak Tasks
+            WorkCUE
           </div>
           <h2>
             {isForgot
@@ -263,11 +271,11 @@ export default function Login() {
                   </button>
                 )}
               </span>
-              <div className="input-icon">
+              <div className="input-icon has-toggle">
                 <Icon name="lock" size={16} />
                 <input
                   className="input"
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={isSignup ? "At least 6 characters" : "••••••••"}
@@ -275,7 +283,39 @@ export default function Login() {
                   autoComplete={isSignup ? "new-password" : "current-password"}
                   required
                 />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  title={showPassword ? "Hide password" : "Show password"}
+                >
+                  <Icon name={showPassword ? "eyeOff" : "eye"} size={16} />
+                </button>
               </div>
+            </label>
+          )}
+
+          {isSignup && (
+            <label className="field">
+              Confirm password
+              <div className="input-icon has-toggle">
+                <Icon name="lock" size={16} />
+                <input
+                  className="input"
+                  type={showPassword ? "text" : "password"}
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  placeholder="Type the password again"
+                  minLength={6}
+                  autoComplete="new-password"
+                  aria-invalid={confirm.length > 0 && confirm !== password}
+                  required
+                />
+              </div>
+              {confirm.length > 0 && confirm !== password && (
+                <span className="field-error">The passwords don't match</span>
+              )}
             </label>
           )}
 

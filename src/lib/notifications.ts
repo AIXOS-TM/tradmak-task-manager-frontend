@@ -47,7 +47,7 @@ interface NotificationRow extends Omit<AppNotification, 'actor'> {
 const PAGE = 40
 
 /** Fired in this tab when notifications were marked read elsewhere (the bell reloads). */
-export const NOTIFICATIONS_CHANGED = 'tradmak:notifications-changed'
+export const NOTIFICATIONS_CHANGED = 'workcue:notifications-changed'
 const changed = () => window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED))
 
 /** True when the notifications table doesn't exist yet (migration 012 not run). */
@@ -101,7 +101,7 @@ export const notifications = {
 // ---------------------------------------------------------------------
 // Desktop notifications (browser)
 // ---------------------------------------------------------------------
-const DESKTOP_KEY = 'tradmak.desktopNotifications'
+const DESKTOP_KEY = 'workcue.desktopNotifications'
 
 export function desktopSupported(): boolean {
   return typeof window !== 'undefined' && 'Notification' in window

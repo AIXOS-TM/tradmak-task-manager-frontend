@@ -32,8 +32,9 @@ export const AppContext = createContext<AppContextValue | null>(null)
  * signed_out = no session (show the login page)
  * error      = signed in, but the profile couldn't be loaded (e.g. Supabase unreachable)
  * ready      = signed in with a profile
+ * needs_access = signed in with an account made elsewhere (shared Supabase Auth), no profile here yet
  */
-export type AuthStatus = 'loading' | 'signed_out' | 'error' | 'ready'
+export type AuthStatus = 'loading' | 'signed_out' | 'error' | 'ready' | 'needs_access'
 
 /** Extra sign-up details the admin sees when reviewing the request. */
 export interface SignUpDetails {

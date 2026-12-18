@@ -28,6 +28,6 @@ export const supabase =
 export function createMailerClient() {
   if (!supabaseUrl || !supabaseAnonKey) return null
   return createClient(supabaseUrl, supabaseAnonKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'tradmak-invite-mailer' },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'workcue-invite-mailer' },
   })
 }

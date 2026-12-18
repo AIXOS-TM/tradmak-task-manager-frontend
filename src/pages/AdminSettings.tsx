@@ -286,9 +286,11 @@ function TransferCard({ workspace }: { workspace: Workspace }) {
 // ---------------------------------------------------------------------
 
 function DangerZone({ workspace }: { workspace: Workspace }) {
-  const { refreshProfile } = useAuth()
+  const { refreshProfile, user } = useAuth()
   const navigate = useNavigate()
   const isOwner = workspace.member_role === 'owner'
+  // The owner, and the website admin for every organization (migration 028).
+  const canDelete = isOwner || !!user?.isSiteAdmin
   const [confirming, setConfirming] = useState(false)
   const [typed, setTyped] = useState('')
   const { saving, error, save } = useSave()
@@ -319,23 +321,23 @@ function DangerZone({ workspace }: { workspace: Workspace }) {
           <Icon name="alert" size={16} /> Danger zone
         </h2>
         <p className="muted small">
-          {isOwner
-            ? 'Deleting removes every project, task, meeting, comment and the activity log of this organization. It can’t be undone.'
-            : 'Leaving removes your access to this organization. Your tasks stay and can be reassigned.'}
+          {canDelete && 'Deleting removes every project, task, meeting, comment and the activity log of this organization, for everyone in it. It can’t be undone. '}
+          {!isOwner && 'Leaving removes your access to this organization. Your tasks stay and can be reassigned.'}
         </p>
       </div>
       {error && <p className="form-error">{error}</p>}
-      {!isOwner ? (
-        <div>
-          <button type="button" className="btn btn-danger" disabled={saving} onClick={leave}>
-            {saving ? 'Leaving…' : 'Leave organization'}
-          </button>
-        </div>
-      ) : !confirming ? (
-        <div>
-          <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)}>
-            Delete organization
-          </button>
+      {!confirming ? (
+        <div className="danger-zone-actions">
+          {!isOwner && (
+            <button type="button" className={canDelete ? 'btn btn-secondary' : 'btn btn-danger'} disabled={saving} onClick={leave}>
+              {saving ? 'Leaving…' : 'Leave organization'}
+            </button>
+          )}
+          {canDelete && (
+            <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)}>
+              Delete organization
+            </button>
+          )}
         </div>
       ) : (
         <form className="admin-invite-row" onSubmit={remove}>
