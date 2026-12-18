@@ -82,6 +82,16 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Signed in, but not in Task Manager: the auth account exists (Supabase Auth is shared with other
+ * projects) and no taskapp profile was ever made for it. The app offers "Request access" (migration 027).
+ */
+export class ProfileMissingError extends ApiError {
+  constructor() {
+    super(404, 'Your account is not in Task Manager yet.')
+  }
+}
+
 const WORK_MANAGERS: WorkspaceRole[] = ['owner', 'admin', 'manager']
 const MEMBER_ADMINS: WorkspaceRole[] = ['owner', 'admin']
 const NOT_MANAGER_ASSIGN = 'Only workspace admins and managers can assign tasks to other people.'
@@ -734,7 +744,7 @@ export const api = {
     // Pages ask "which organizations am I in?" next: answer from here instead of asking the server again.
     seedShared(`workspace-ids:${uid}`, workspaces.map((w) => w.id))
     const row = check<ProfileRow | null>(res, 'load your profile')
-    if (!row) throw new ApiError(404, 'Your profile was not found. Ask an admin to check the taskapp signup trigger.')
+    if (!row) throw new ProfileMissingError()
     return { user: { ...toUser(row), isSiteAdmin: siteAdmin }, workspaces }
   },
 
@@ -1547,10 +1557,12 @@ export const api = {
     check(await client().rpc('transfer_ownership', { p_workspace_id: workspaceId, p_new_owner: newOwnerId }), 'transfer ownership')
   },
 
-  /** Owner only. Deletes the organization with all its projects, tasks, meetings and history. */
+  /** Owner or website admin (migration 028). Deletes the organization with all its projects, tasks, meetings and history. */
   async deleteWorkspace(workspaceId: string): Promise<void> {
     const rows = check<{ id: string }[]>(await client().from('workspaces').delete().eq('id', workspaceId).select('id'), 'delete the organization')
-    if (rows.length === 0) throw forbidden('Only the owner can delete the organization.')
+    if (rows.length === 0) {
+      throw forbidden('Only the owner or the website admin can delete the organization. (Website admin: run database/migrations/028_site_admin_delete_organization.sql first.)')
+    }
   },
 
   /** Admins (not the owner) can leave an organization. */

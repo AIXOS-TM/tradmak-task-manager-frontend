@@ -27,7 +27,8 @@ export default function Login() {
   const isForgot = mode === "forgot";
 
   // Already signed in: go straight to the app.
-  if (status === "ready") return <Navigate to="/dashboard" replace />;
+  // (needs_access: an account from another project; the app shows "Request access".)
+  if (status === "ready" || status === "needs_access") return <Navigate to="/dashboard" replace />;
   if (session && status === "loading")
     return <FullPageLoader label="Signing you in…" />;
 

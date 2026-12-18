@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
+import PasswordInput from '../components/PasswordInput'
 import { FullPageLoader } from '../components/States'
 import { api, errorMessage } from '../lib/api'
 import { linkErrorFromUrl } from '../lib/authLinks'
@@ -17,7 +18,9 @@ export default function Welcome() {
   const { status, session, user, workspaces, needsWelcome, refreshProfile, signOut } = useAuth()
   const [linkError] = useState(linkErrorFromUrl)
 
-  if (status === 'loading' || (session && !user && status !== 'error')) return <FullPageLoader label="Signing you in…" />
+  if (status === 'loading' || (session && !user && status !== 'error' && status !== 'needs_access')) return <FullPageLoader label="Signing you in…" />
+  // An account from another project: the app asks it to request access first.
+  if (status === 'needs_access') return <Navigate to="/dashboard" replace />
 
   if (status === 'signed_out' || status === 'error') {
     return (
@@ -121,11 +124,11 @@ function WelcomeForm({ initialName, email, workspaces, onDone, onCancel }: Welco
         </label>
         <label className="field">
           <span>Password</span>
-          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" autoComplete="new-password" minLength={6} required />
+          <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" autoComplete="new-password" minLength={6} required />
         </label>
         <label className="field">
           <span>Confirm password</span>
-          <input className="input" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required />
+          <PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required />
         </label>
 
         <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={saving || !name.trim()}>

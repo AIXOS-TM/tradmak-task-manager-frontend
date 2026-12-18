@@ -48,6 +48,20 @@ async function decide(userId: string, approve: boolean, opts: { workspaceId?: st
   check(res, approve ? 'approve this person' : 'reject this request')
 }
 
+export const NEEDS_027 = 'This needs a database update: run database/migrations/027_request_access_existing_account.sql in the Supabase SQL Editor.'
+
+/** Signed in with an account made in another project: ask to join Task Manager (migration 027). */
+async function requestAccess(details: { name: string; jobTitle: string; phone: string; message: string }): Promise<void> {
+  const res = await client().rpc('request_access', {
+    p_name: details.name.trim(),
+    p_job_title: details.jobTitle.trim(),
+    p_phone: details.phone.trim(),
+    p_message: details.message.trim(),
+  })
+  if (isMissing(res.error)) throw new ApiError(500, NEEDS_027)
+  check(res, 'send your request')
+}
+
 async function callEmail(token: string | undefined, body: object): Promise<{ sent: boolean; to?: string }> {
   const t = token ?? (await client().auth.getSession()).data.session?.access_token
   if (!t) throw new ApiError(401, 'Your session has expired. Sign in again.')
@@ -76,6 +90,7 @@ export const signups = {
   mine,
   organizations,
   decide,
+  requestAccess,
   /** After a decision: email the person the result. */
   emailDecision: (userId: string) => callEmail(undefined, { kind: 'decision', user_id: userId }),
   /** Admin: check the SMTP settings with a test email to yourself. */

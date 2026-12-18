@@ -471,7 +471,7 @@ function UserMenu({ onSignOut, isAdmin }: { onSignOut: () => void; isAdmin: bool
   return (
     <div className="notif user-menu" ref={ref}>
       <button type="button" className="topbar-user" onClick={() => setOpen((o) => !o)} aria-label="Your account" aria-expanded={open}>
-        <Avatar user={currentUser} size={24} />
+        <Avatar user={currentUser} size={32} />
       </button>
       {open && (
         <div className="dropdown user-menu-pop" role="menu">

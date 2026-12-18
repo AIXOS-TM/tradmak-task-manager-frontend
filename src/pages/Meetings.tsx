@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Avatar, { AvatarStack } from '../components/Avatar'
+import PasswordInput from '../components/PasswordInput'
 import { DueDate, StatusBadge } from '../components/Badges'
 import Icon from '../components/Icon'
 import PageHeader from '../components/PageHeader'
@@ -536,10 +537,9 @@ function FathomModal({ onClose }: { onClose: () => void }) {
                 </ol>
                 <label className="field">
                   <span>Fathom API key</span>
-                  <input
+                  <PasswordInput
                     id="fathom-key"
                     className="input"
-                    type="password"
                     autoComplete="off"
                     value={apiKey}
                     onChange={(e) => setApiKey(e.target.value)}

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import Avatar from '../components/Avatar'
 import Icon from '../components/Icon'
+import PasswordInput from '../components/PasswordInput'
 import PageHeader from '../components/PageHeader'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, errorMessage } from '../lib/api'
@@ -395,11 +396,11 @@ function PasswordCard() {
       <div className="settings-grid">
         <label className="field">
           <span>New password</span>
-          <input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} />
+          <PasswordInput autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} />
         </label>
         <label className="field">
           <span>Repeat new password</span>
-          <input className="input" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} minLength={8} />
+          <PasswordInput autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} minLength={8} />
         </label>
       </div>
       <div className="settings-actions">
