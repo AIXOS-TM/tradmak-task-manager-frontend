@@ -13,6 +13,7 @@ import Reports from './pages/Reports'
 import Chat from './pages/Chat'
 import Clients from './pages/Clients'
 import Dashboard from './pages/Dashboard'
+import Landing from './pages/Landing'
 import Login from './pages/Login'
 import Meetings from './pages/Meetings'
 import NewMeeting from './pages/NewMeeting'
@@ -28,6 +29,8 @@ import Welcome from './pages/Welcome'
 function App() {
   return (
     <Routes>
+      {/* Public front page; signed-in people go straight to the app. */}
+      <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       {/* Magic-link invites land here (handles its own signed-in / expired-link states). */}
       <Route path="/welcome" element={<Welcome />} />
@@ -67,7 +70,7 @@ function App() {
         <Route path="/admin" element={<Admin />} />
         <Route path="/settings" element={<Settings />} />
       </Route>
-      {/* "/" and unknown paths: into the app (RequireAuth sends signed-out users to /login). */}
+      {/* Unknown paths: into the app (RequireAuth sends signed-out users to /login). */}
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   )

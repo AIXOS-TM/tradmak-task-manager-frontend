@@ -1,7 +1,9 @@
+import { LogoMark } from './Logo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { desktopEnabled, desktopSupported, disableDesktop, enableDesktop, notifications, NOTIFICATIONS_CHANGED, useNotificationUpdates, type AppNotification, type NotificationKind } from '../lib/notifications'
+import { manualInstallSteps, useInstallApp } from '../lib/install'
 import { openSearch } from '../lib/search'
 import { useTheme } from '../lib/theme'
 import { useApi } from '../lib/useApi'
@@ -297,9 +299,7 @@ export default function Layout() {
           <Icon name="menu" />
         </button>
         <NavLink to="/home" className="topbar-brand" aria-label="WorkCUE home">
-          <span className="brand-mark">
-            <Icon name="check" size={15} strokeWidth={3} />
-          </span>
+          <LogoMark size={24} />
           <span className="brand-name">WorkCUE</span>
         </NavLink>
         <div className="topbar-center">
@@ -450,6 +450,8 @@ export default function Layout() {
 function UserMenu({ onSignOut, isAdmin }: { onSignOut: () => void; isAdmin: boolean }) {
   const currentUser = useCurrentUser()
   const { theme, setChoice } = useTheme()
+  const { showToast } = useApp()
+  const app = useInstallApp()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -497,6 +499,21 @@ function UserMenu({ onSignOut, isAdmin }: { onSignOut: () => void; isAdmin: bool
           <button type="button" role="menuitem" className="dropdown-item" onClick={() => go('/settings?tab=shortcuts')}>
             <Icon name="grip" size={15} /> Keyboard shortcuts
           </button>
+          {!app.installed && (
+            <button
+              type="button"
+              role="menuitem"
+              className="dropdown-item"
+              onClick={() => {
+                setOpen(false)
+                // The browser's own install dialog when it offers one; otherwise the steps for this browser.
+                if (app.canPrompt) void app.install()
+                else showToast(manualInstallSteps())
+              }}
+            >
+              <Icon name="download" size={15} /> Install desktop app
+            </button>
+          )}
           {isAdmin && (
             <button type="button" role="menuitem" className="dropdown-item" onClick={() => go('/admin')}>
               <Icon name="shield" size={15} /> Admin

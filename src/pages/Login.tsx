@@ -1,5 +1,6 @@
+import { LogoMark } from '../components/Logo'
 import { useState, type FormEvent } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import Icon from "../components/Icon";
 import { FullPageLoader } from "../components/States";
 import { api, errorMessage } from "../lib/api";
@@ -10,7 +11,11 @@ const YEAR = new Date().getFullYear();
 
 export default function Login() {
   const { status, session, notice, clearNotice, signIn, signUp } = useAuth();
-  const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
+  const [params] = useSearchParams();
+  // /login?mode=signup (the front page's "Request access") opens the sign-up form.
+  const [mode, setMode] = useState<"login" | "signup" | "forgot">(
+    params.get("mode") === "signup" ? "signup" : "login",
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -83,33 +88,13 @@ export default function Login() {
   return (
     <div className="login-page">
       <section className="login-hero">
-        <div className="login-brand">
-          <span className="brand-mark">
-            <Icon name="check" size={18} strokeWidth={3} />
-          </span>
+        <Link to="/" className="login-brand" aria-label="WorkCUE home">
+          <LogoMark size={30} />
           WorkCUE
-        </div>
+        </Link>
         <div className="login-hero-body">
           <h1>Turn meetings into work that gets done</h1>
           <p>Plan projects, track every task and let AI pull the action items out of your meetings.</p>
-          <div className="login-preview" aria-hidden="true">
-            <div className="lp-meeting">
-              <span className="lp-meta">Weekly sync · 00:12:48</span>
-              <p className="lp-quote">“Main Friday tak pricing sheet update kar dunga.”</p>
-              <span className="lp-who">David Kim</span>
-            </div>
-            <div className="lp-arrow">
-              <Icon name="arrowRight" size={14} />
-              <span>became a task</span>
-            </div>
-            <div className="lp-task">
-              <span className="lp-check" />
-              <span className="lp-title">Update the pricing sheet</span>
-              <span className="lp-tag">High</span>
-              <span className="lp-due">Fri, Dec 4</span>
-              <span className="lp-avatar">DK</span>
-            </div>
-          </div>
           <ul className="login-features">
             <li>
               <Icon name="sparkles" size={16} /> AI finds the action items in your meetings
@@ -128,9 +113,7 @@ export default function Login() {
       <section className="login-form-wrap">
         <form className="login-card" onSubmit={onSubmit}>
           <div className="login-mobile-brand">
-            <span className="brand-mark">
-              <Icon name="check" size={16} strokeWidth={3} />
-            </span>
+            <LogoMark size={30} />
             WorkCUE
           </div>
           <h2>
@@ -138,14 +121,14 @@ export default function Login() {
               ? "Reset your password"
               : isSignup
                 ? "Request access"
-                : "Log in"}
+                : "Welcome back"}
           </h2>
           <p className="muted">
             {isForgot
               ? "Enter your email and we'll send you a link to choose a new password."
               : isSignup
                 ? "The admin reviews every request. You can log in once it's approved."
-                : "Log in to see your tasks"}
+                : "Log in to pick up where you left off."}
           </p>
 
           {!isForgot && (
