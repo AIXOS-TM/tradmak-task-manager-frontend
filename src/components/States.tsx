@@ -1,3 +1,4 @@
+import { LogoMark } from './Logo'
 import type { ReactNode } from 'react'
 import Icon, { type IconName } from './Icon'
 
@@ -59,9 +60,7 @@ export function EmptyState({
 export function FullPageLoader({ label }: { label: string }) {
   return (
     <div className="full-page-state">
-      <span className="brand-mark">
-        <Icon name="check" size={18} strokeWidth={3} />
-      </span>
+      <LogoMark size={40} />
       <LoadingState label={label} />
     </div>
   )

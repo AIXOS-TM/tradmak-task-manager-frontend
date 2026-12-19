@@ -43,17 +43,6 @@
 }
 
 /* The mark: a flat ledger tick in one solid colour. */
-.brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  background: var(--side-text-strong);
-  color: var(--side-bg);
-  flex: none;
-}
 
 .sidebar-close {
   display: none;
@@ -966,10 +955,6 @@
   white-space: nowrap;
   padding-right: 8px;
 }
-.topbar-brand .brand-mark {
-  background: #fff;
-  color: var(--navbar-bg);
-}
 .topbar-center {
   flex: 1;
   display: flex;
@@ -1445,10 +1430,6 @@ button.ph-tab {
 .topbar .brand-name {
   display: none;
 }
-.topbar .brand-mark {
-  width: 22px;
-  height: 22px;
-}
 .topbar-center {
   position: absolute;
   left: 50%;
@@ -1621,15 +1602,6 @@ button.ph-tab {
 }
 .topbar .topbar-brand {
   margin-left: 12px;
-}
-.topbar .brand-mark {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-}
-.topbar .brand-mark svg {
-  width: 11px;
-  height: 11px;
 }
 .topbar-user {
   width: 32px;
@@ -1990,14 +1962,6 @@ button.ph-tab {
 }
 [data-theme='dark'] .nav-flyout {
   background: var(--surface);
-}
-.topbar .brand-mark {
-  background: transparent;
-  color: #fff;
-}
-.topbar .brand-mark svg {
-  width: 16px;
-  height: 16px;
 }
 
 /* Notifications: 500px drawer under the top bar (Teamwork) */
@@ -3061,15 +3025,6 @@ button.ph-tab {
 
 /* Shell fixes from the 8 Dec measured report */
 
-.topbar .brand-mark {
-  width: 16px;
-  height: 16px;
-  margin-left: 12px;
-}
-.topbar .brand-mark > svg {
-  width: 12px;
-  height: 12px;
-}
 .sidebar .sidebar-quick {
   margin-top: 12px;
 }

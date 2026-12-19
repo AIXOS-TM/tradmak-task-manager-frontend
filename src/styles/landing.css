@@ -1,0 +1,547 @@
+/* Public front page (src/pages/Landing.tsx).
+   One loud thing: the highlighted transcript in the hero. Everything else stays quiet.
+   Colours: the app's navy and blue, plus a highlighter yellow for "this became a task". */
+@import url('https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;600;700&display=swap');
+
+.landing {
+  --ln-ink: #0e1026;
+  --ln-ink-2: #171a36;
+  --ln-line: rgba(255, 255, 255, 0.09);
+  --ln-blue: #4461d7;
+  --ln-blue-hover: #3651c2;
+  --ln-marker: #ffd95a;
+  --ln-on-ink: #f3f4fa;
+  --ln-on-ink-2: #a7aac2;
+  --ln-display: 'Schibsted Grotesk', var(--font);
+  min-height: 100vh;
+  background: var(--surface);
+  color: var(--text);
+}
+.ln-wrap {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+/* ---------- Nav ---------- */
+.ln-nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--ln-ink);
+  border-bottom: 1px solid var(--ln-line);
+}
+.ln-nav-inner {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: 64px;
+}
+.ln-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ln-on-ink);
+  font-family: var(--ln-display);
+  font-size: 18px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.ln-links {
+  display: flex;
+  gap: 24px;
+}
+.ln-links a {
+  color: var(--ln-on-ink-2);
+  font-size: 15px;
+  text-decoration: none;
+}
+.ln-links a:hover {
+  color: var(--ln-on-ink);
+}
+.ln-nav-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Buttons ---------- */
+.ln-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ln-btn-lg {
+  height: 50px;
+  padding: 0 26px;
+  font-size: 16px;
+}
+.ln-btn-primary {
+  background: var(--ln-blue);
+  color: #fff;
+}
+.ln-btn-primary:hover {
+  background: var(--ln-blue-hover);
+}
+.ln-btn-quiet {
+  color: var(--ln-on-ink);
+}
+.ln-btn-quiet:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.ln-btn-outline {
+  color: var(--ln-on-ink);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.ln-btn-outline:hover {
+  border-color: rgba(255, 255, 255, 0.6);
+}
+.ln-btn:focus-visible,
+.ln-links a:focus-visible,
+.ln-brand:focus-visible {
+  outline: 2px solid var(--ln-marker);
+  outline-offset: 3px;
+}
+
+/* ---------- Hero ---------- */
+.ln-hero {
+  background: var(--ln-ink);
+  color: var(--ln-on-ink);
+  padding: 80px 0 96px;
+}
+.ln-hero-copy {
+  max-width: 760px;
+}
+.ln-hero h1 {
+  font-family: var(--ln-display);
+  font-size: clamp(40px, 6vw, 76px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  margin-bottom: 24px;
+}
+.ln-hero-copy > p {
+  max-width: 600px;
+  color: var(--ln-on-ink-2);
+  font-size: 19px;
+  line-height: 1.6;
+  margin-bottom: 36px;
+}
+.ln-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* The demo: transcript on the left, the task it became on the right. */
+.ln-demo {
+  margin: 64px 0 0;
+  border: 1px solid var(--ln-line);
+  border-radius: 16px;
+  background: var(--ln-ink-2);
+  overflow: hidden;
+}
+.ln-demo-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--ln-line);
+  color: var(--ln-on-ink-2);
+  font-size: 14px;
+}
+.ln-demo-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ln-demo-found {
+  color: var(--ln-marker);
+}
+.ln-transcript {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0;
+}
+.ln-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 32px;
+  padding: 14px 24px;
+}
+.ln-line + .ln-line {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+.ln-said {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+}
+.ln-time {
+  flex: none;
+  width: 40px;
+  color: #6f7290;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.ln-said p {
+  font-size: 16px;
+  line-height: 1.55;
+  color: #d4d6e6;
+}
+.ln-said strong {
+  color: var(--ln-on-ink);
+  font-weight: 600;
+  margin-right: 8px;
+}
+.ln-line:not(.has-task) .ln-said p {
+  color: #8d90ab;
+}
+/* The highlighter stroke: the one bold idea on the page. */
+.ln-said mark {
+  color: #1d1600;
+  background: linear-gradient(transparent 8%, var(--ln-marker) 8%, var(--ln-marker) 92%, transparent 92%);
+  border-radius: 3px;
+  padding: 0 2px;
+  margin: 0 -2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.ln-task {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+}
+/* A short line from the highlighted words to their task. */
+.ln-task::before {
+  content: '';
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 50%;
+  width: 20px;
+  border-top: 2px dashed rgba(255, 217, 90, 0.55);
+}
+.ln-task-check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong, #c9ccd9);
+}
+.ln-task-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ln-task-due {
+  flex: none;
+  color: var(--text-2);
+  font-size: 14px;
+}
+.ln-task-owner {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* One orchestrated moment on load: each promise gets highlighted, then its task appears. */
+@media (prefers-reduced-motion: no-preference) {
+  /* 'both' keeps the start state only while the animation runs: if it never runs, everything shows. */
+  .ln-said mark {
+    background-repeat: no-repeat;
+    animation: ln-mark 0.6s ease-out both;
+    animation-delay: calc(0.5s + var(--i) * 0.45s);
+  }
+  .ln-task {
+    animation: ln-task 0.4s ease-out both;
+    animation-delay: calc(0.9s + var(--i) * 0.45s);
+  }
+}
+@keyframes ln-mark {
+  from {
+    color: #d4d6e6;
+    background-size: 0% 100%;
+  }
+  to {
+    color: #1d1600;
+    background-size: 100% 100%;
+  }
+}
+@keyframes ln-task {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Sections ---------- */
+.ln-features,
+.ln-how {
+  padding: 104px 0;
+}
+.ln-how {
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+.ln-section-head {
+  max-width: 620px;
+  margin-bottom: 56px;
+}
+.ln-section-head h2,
+.ln-cta h2 {
+  font-family: var(--ln-display);
+  font-size: clamp(30px, 3.6vw, 44px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  margin-bottom: 16px;
+}
+.ln-section-head p {
+  color: var(--text-2);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+/* Features: plain rows, not boxes. */
+.ln-feature-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 64px;
+  border-top: 1px solid var(--border);
+}
+.ln-feature-list li {
+  display: flex;
+  gap: 18px;
+  padding: 28px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ln-feature-list svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--ln-blue);
+}
+.ln-feature-list h3,
+.ln-steps h3 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-bottom: 6px;
+}
+.ln-feature-list p,
+.ln-steps p {
+  max-width: 44ch;
+  color: var(--text-2);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* Steps: a real sequence, so numbered and joined by a line. */
+.ln-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px;
+  position: relative;
+}
+.ln-steps::before {
+  content: '';
+  position: absolute;
+  top: 19px;
+  left: 20px;
+  right: 20px;
+  border-top: 2px solid var(--border);
+}
+.ln-steps li {
+  position: relative;
+}
+.ln-step-num {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--ln-ink);
+  color: #fff;
+  font-family: var(--ln-display);
+  font-weight: 700;
+  font-size: 17px;
+  margin-bottom: 22px;
+  box-shadow: 0 0 0 6px var(--bg);
+}
+
+/* ---------- Closing call to action ---------- */
+.ln-cta {
+  background: var(--ln-ink);
+  color: var(--ln-on-ink);
+  padding: 88px 0;
+}
+.ln-cta-inner {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 40px;
+}
+.ln-cta h2 {
+  max-width: 620px;
+}
+.ln-cta p {
+  color: var(--ln-on-ink-2);
+  font-size: 18px;
+}
+.ln-cta .ln-actions {
+  flex: none;
+}
+
+/* ---------- Footer ---------- */
+.ln-footer {
+  background: var(--ln-ink);
+  border-top: 1px solid var(--ln-line);
+  color: #7f829c;
+  font-size: 14px;
+  padding: 28px 0;
+}
+.ln-footer-inner {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.ln-footer .ln-brand {
+  font-size: 15px;
+}
+.ln-footer a {
+  margin-left: auto;
+  color: var(--ln-on-ink-2);
+  text-decoration: none;
+}
+.ln-footer a:hover {
+  color: var(--ln-on-ink);
+}
+
+/* ---------- Smaller screens ---------- */
+@media (max-width: 900px) {
+  .ln-line {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  /* The task sits under its line, indented past the time stamp. */
+  .ln-task {
+    margin-left: 56px;
+  }
+  .ln-task::before {
+    display: none;
+  }
+  .ln-feature-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ln-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+  .ln-steps::before {
+    display: none;
+  }
+  .ln-cta-inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media (max-width: 640px) {
+  .ln-wrap {
+    padding: 0 20px;
+  }
+  .ln-links {
+    display: none;
+  }
+  .ln-nav-inner {
+    gap: 12px;
+  }
+  .ln-nav-actions .ln-btn {
+    padding: 0 12px;
+  }
+  .ln-hero {
+    padding: 56px 0 64px;
+  }
+  .ln-demo {
+    margin-top: 48px;
+  }
+  .ln-demo-head,
+  .ln-line {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .ln-said {
+    gap: 10px;
+  }
+  .ln-time {
+    width: 36px;
+  }
+  .ln-task {
+    margin-left: 0;
+  }
+  .ln-features,
+  .ln-how,
+  .ln-cta {
+    padding: 72px 0;
+  }
+  .ln-section-head {
+    margin-bottom: 40px;
+  }
+  .ln-footer-inner {
+    flex-wrap: wrap;
+    gap: 8px 20px;
+  }
+}
+
+/* "Download app" (InstallAppButton) in the nav: a real <button>, so reset the app's button look. */
+.ln-btn.ln-install {
+  gap: 8px;
+  background: transparent;
+  color: var(--ln-on-ink);
+  font-family: inherit;
+  cursor: pointer;
+}
+.ln-btn.ln-install:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+@media (max-width: 760px) {
+  .ln-nav .install-app {
+    display: none;
+  }
+}

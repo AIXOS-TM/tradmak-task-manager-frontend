@@ -140,7 +140,7 @@ export function disableDesktop() {
 function showDesktop(n: Pick<AppNotification, 'id' | 'title' | 'body' | 'link'>, open: (link: string) => void) {
   if (!desktopEnabled() || document.visibilityState === 'visible') return
   try {
-    const shown = new Notification(n.title, { body: n.body, tag: n.id, icon: '/favicon.svg' })
+    const shown = new Notification(n.title, { body: n.body, tag: n.id, icon: '/icon-192.png' })
     shown.onclick = () => {
       window.focus()
       open(n.link)

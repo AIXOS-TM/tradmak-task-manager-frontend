@@ -7,6 +7,7 @@ import { AuthProvider } from './store/AuthProvider'
 import './index.css'
 import './styles/layout.css'
 import { initTheme } from './lib/theme'
+import './lib/install' // catches the browser's one-time install offer early
 import { migrateStorage } from './lib/storageMigration'
 
 migrateStorage()

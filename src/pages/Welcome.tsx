@@ -1,3 +1,4 @@
+import { LogoMark } from '../components/Logo'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
@@ -49,9 +50,7 @@ export default function Welcome() {
 function Brand() {
   return (
     <div className="onboarding-brand">
-      <span className="brand-mark">
-        <Icon name="check" size={16} strokeWidth={3} />
-      </span>
+      <LogoMark size={28} />
       WorkCUE
     </div>
   )

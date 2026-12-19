@@ -1,6 +1,6 @@
+import { LogoMark } from '../components/Logo'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import Icon from '../components/Icon'
 import PasswordInput from '../components/PasswordInput'
 import { FullPageLoader } from '../components/States'
 import { errorMessage } from '../lib/api'
@@ -89,9 +89,7 @@ export default function ResetPassword() {
 function Brand() {
   return (
     <div className="onboarding-brand">
-      <span className="brand-mark">
-        <Icon name="check" size={16} strokeWidth={3} />
-      </span>
+      <LogoMark size={28} />
       WorkCUE
     </div>
   )

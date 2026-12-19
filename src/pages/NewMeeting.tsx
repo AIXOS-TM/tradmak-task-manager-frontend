@@ -489,7 +489,7 @@ function NewMeetingForm({ draft }: { draft?: MeetingDraftRow }) {
               rows={14}
               value={transcript}
               onChange={(e) => setTranscript(e.target.value)}
-              placeholder={'Paste the transcript here, for example:\n[00:12:48] Ali: Main Friday tak pricing sheet update kar dunga.\n[00:13:05] Sara: Okay, aur client ko email main bhej dungi.'}
+              placeholder={'Paste the transcript here, for example:\n[00:12:48] Ali: I’ll send the revised proposal to the client by Friday.\n[00:13:05] Sara: Great, and I’ll book the review call for Monday.'}
               spellCheck={false}
             />
             <small className="muted">

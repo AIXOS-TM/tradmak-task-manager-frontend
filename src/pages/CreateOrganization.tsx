@@ -1,3 +1,4 @@
+import { LogoMark } from '../components/Logo'
 import { useState, type FormEvent } from 'react'
 import Icon from '../components/Icon'
 import { api, errorMessage } from '../lib/api'
@@ -29,9 +30,7 @@ export default function CreateOrganization() {
     <div className="onboarding-page">
       <form className="card onboarding-card" onSubmit={onSubmit}>
         <div className="onboarding-brand">
-          <span className="brand-mark">
-            <Icon name="check" size={16} strokeWidth={3} />
-          </span>
+          <LogoMark size={28} />
           WorkCUE
         </div>
         <div>
